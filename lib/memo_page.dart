@@ -21,7 +21,7 @@ const undoDuration = Duration(seconds: 5);
 /// 一度でもページをめくったら true。以後、めくり方の案内を出さない。
 const swipeTipDoneKey = 'swipe_tip_done';
 
-const _turnDuration = Duration(milliseconds: 320);
+const _turnDuration = Duration(milliseconds: 380);
 const _savedDuration = Duration(milliseconds: 1200);
 const _noticeDuration = Duration(milliseconds: 1600);
 
@@ -260,7 +260,6 @@ class _MemoPageState extends State<MemoPage>
         duration: undoDuration,
         // 操作ボタンがあると既定では消えないため、時間で閉じるよう指定する。
         persist: false,
-        behavior: SnackBarBehavior.floating,
         action: SnackBarAction(label: '元に戻す', onPressed: _undoDelete),
       ),
     );
@@ -390,6 +389,17 @@ class _MemoPageState extends State<MemoPage>
     );
   }
 
+  /// 開いている位置から [index] 番目の紙までの隔たり。正面が 0、隣から先は 1。
+  ///
+  /// 動き出しと止まり際がなめらかになるよう、緩急をつけてある。
+  double _distanceTo(int index) => Curves.easeInOutSine.transform(
+    (_pagePosition - index).abs().clamp(0.0, 1.0),
+  );
+
+  double get _pagePosition => _pageController.position.hasContentDimensions
+      ? _pageController.page!
+      : _book.current.toDouble();
+
   Widget _buildPage(BuildContext context, int index) {
     final memo = _book.pages[index];
     final isCurrent = index == _book.current;
@@ -399,20 +409,16 @@ class _MemoPageState extends State<MemoPage>
       animation: Listenable.merge([_pageController, _appear]),
       builder: (context, child) {
         // 離れたページほど、わずかに小さく薄くする。
-        final position = _pageController.position;
-        final page = position.hasContentDimensions
-            ? _pageController.page!
-            : _book.current.toDouble();
-        final distance = (page - index).abs().clamp(0.0, 1.0);
+        final distance = _distanceTo(index);
         final appear = index == _book.current
             ? Curves.easeOut.transform(_appear.value)
             : 1.0;
         return Opacity(
-          opacity: (1 - 0.45 * distance) * appear,
+          opacity: (1 - 0.4 * distance) * appear,
           child: Transform.scale(
             scale: 1 - 0.05 * distance - 0.04 * (1 - appear),
             // 隣のページは手前の端を動かさず、画面の端から見えるようにする。
-            alignment: switch (index - page) {
+            alignment: switch (index - _pagePosition) {
               > 0 => Alignment.centerLeft,
               < 0 => Alignment.centerRight,
               _ => Alignment.center,
@@ -425,17 +431,27 @@ class _MemoPageState extends State<MemoPage>
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: _maxContentWidth),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
+            padding: const EdgeInsets.fromLTRB(5, 12, 5, 10),
             // 端に見えている隣のページは、触れるとめくれる。
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: isCurrent ? null : () => _turnTo(index),
               child: IgnorePointer(
                 ignoring: !isCurrent,
-                child: MemoCard(
-                  memo: memo,
-                  showTip: _showTip,
-                  onChanged: _onChanged,
+                child: AnimatedBuilder(
+                  animation: _pageController,
+                  builder: (context, child) => DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: cardRadius,
+                      boxShadow: _shadowOf(context, 1 - _distanceTo(index)),
+                    ),
+                    child: child,
+                  ),
+                  child: MemoCard(
+                    memo: memo,
+                    showTip: _showTip,
+                    onChanged: _onChanged,
+                  ),
                 ),
               ),
             ),
@@ -443,5 +459,25 @@ class _MemoPageState extends State<MemoPage>
         ),
       ),
     );
+  }
+
+  /// 正面に来た紙ほど浮かび上がらせる影。
+  ///
+  /// 隣の紙の影は、開いている紙の端を汚すので落とさない。
+  List<BoxShadow>? _shadowOf(BuildContext context, double lift) {
+    if (Theme.of(context).brightness == Brightness.dark) return null;
+    const tint = Color(0xFF5C4522);
+    return [
+      BoxShadow(
+        color: tint.withValues(alpha: 0.08 * lift),
+        blurRadius: 24,
+        offset: const Offset(0, 8),
+      ),
+      BoxShadow(
+        color: tint.withValues(alpha: 0.03 + 0.04 * lift),
+        blurRadius: 3,
+        offset: const Offset(0, 1),
+      ),
+    ];
   }
 }

@@ -58,23 +58,24 @@ class PageIndicator extends StatelessWidget {
                 if (total <= maxDots)
                   for (var i = 0; i < total; i++)
                     AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      curve: Curves.easeOut,
-                      width: i == current ? 16 : 6,
-                      height: 6,
+                      duration: const Duration(milliseconds: 260),
+                      curve: Curves.easeOutCubic,
+                      width: i == current ? 14 : 5,
+                      height: 5,
                       margin: const EdgeInsets.symmetric(horizontal: 3),
                       decoration: BoxDecoration(
                         color: i == current
                             ? colors.primary
-                            : colors.onSurfaceVariant.withValues(alpha: 0.4),
-                        borderRadius: BorderRadius.circular(3),
+                            : colors.onSurfaceVariant.withValues(alpha: 0.3),
+                        borderRadius: BorderRadius.circular(2.5),
                       ),
                     )
                 else
                   Text(
                     '${current + 1} / $total',
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 11,
+                      letterSpacing: 0.4,
                       color: colors.onSurfaceVariant,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
@@ -83,9 +84,9 @@ class PageIndicator extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 2),
                     child: Icon(
-                      Icons.add,
-                      size: 12,
-                      color: colors.onSurfaceVariant,
+                      Icons.add_rounded,
+                      size: 10,
+                      color: colors.onSurfaceVariant.withValues(alpha: 0.6),
                     ),
                   ),
               ],

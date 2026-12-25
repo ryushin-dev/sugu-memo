@@ -2,25 +2,73 @@ import 'package:material_ui/material_ui.dart';
 
 /// 紙のメモ帳をイメージした配色。
 ///
+/// 差し色は琥珀色の `primary` だけにし、カーソルや現在位置など小さな部分に使う。
+/// ほかはすべて温かみのある無彩色に寄せる。
+///
 /// 背景(台紙)は `surface`、メモ面(紙)は `surfaceContainerLowest` を使う。
+/// 台紙の色は、起動画面にも同じ値を書いている(変えるときは合わせて直す)。
+/// - `web/index.html`、`web/manifest.json`
+/// - `ios/Runner/Assets.xcassets/LaunchBackground.colorset`
+/// - `android/app/src/main/res/values/colors.xml`、`values-night/colors.xml`
 ThemeData memoTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;
+  Color pick(int light, int darkValue) => Color(dark ? darkValue : light);
+
+  final ink = pick(0xFF38332C, 0xFFE8E1D6);
+  final muted = pick(0xFF746B5F, 0xFFA0968A);
   final colors =
       ColorScheme.fromSeed(
-        seedColor: const Color(0xFFB8803A),
+        seedColor: const Color(0xFFD28A1E),
         brightness: brightness,
       ).copyWith(
-        surface: dark ? const Color(0xFF1B1814) : const Color(0xFFF2EADC),
-        surfaceContainerLowest: dark
-            ? const Color(0xFF29251F)
-            : const Color(0xFFFFFCF5),
-        surfaceContainerHighest: dark
-            ? const Color(0xFF332E27)
-            : const Color(0xFFE6DCCA),
-        onSurface: dark ? const Color(0xFFEAE3D6) : const Color(0xFF39322A),
-        onSurfaceVariant: dark
-            ? const Color(0xFFADA291)
-            : const Color(0xFF6B6051),
+        primary: pick(0xFFCB8419, 0xFFE2A548),
+        surface: pick(0xFFF4F0E9, 0xFF191613),
+        surfaceContainerLowest: pick(0xFFFFFDF9, 0xFF27211B),
+        surfaceContainerHighest: pick(0xFFEDE8DF, 0xFF1F1B17),
+        onSurface: ink,
+        onSurfaceVariant: muted,
+        outlineVariant: pick(0xFFE6DFD4, 0xFF383229),
+        inverseSurface: pick(0xFF38332C, 0xFF3A342C),
+        onInverseSurface: const Color(0xFFF4EEE4),
+        inversePrimary: const Color(0xFFEDB45C),
       );
-  return ThemeData(colorScheme: colors);
+
+  return ThemeData(
+    colorScheme: colors,
+    splashFactory: NoSplash.splashFactory,
+    // パソコンのブラウザでも、触れる範囲を小さくしない。
+    visualDensity: VisualDensity.standard,
+    materialTapTargetSize: MaterialTapTargetSize.padded,
+    textSelectionTheme: TextSelectionThemeData(
+      cursorColor: colors.primary,
+      selectionColor: colors.primary.withValues(alpha: dark ? 0.32 : 0.24),
+      selectionHandleColor: colors.primary,
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: ButtonStyle(
+        fixedSize: const WidgetStatePropertyAll(Size.square(48)),
+        iconSize: const WidgetStatePropertyAll(20),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.disabled)
+              ? muted.withValues(alpha: 0.38)
+              : muted,
+        ),
+        overlayColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.pressed)
+              ? ink.withValues(alpha: 0.08)
+              : states.contains(WidgetState.hovered) ||
+                    states.contains(WidgetState.focused)
+              ? ink.withValues(alpha: 0.04)
+              : null,
+        ),
+      ),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      elevation: 0,
+      insetPadding: const EdgeInsets.fromLTRB(28, 0, 28, 20),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      contentTextStyle: TextStyle(fontSize: 14, color: colors.onInverseSurface),
+    ),
+  );
 }

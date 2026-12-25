@@ -1,3 +1,4 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:material_ui/material_ui.dart';
 
 /// ページの操作と、文字数・保存状態をまとめたツールバー。
@@ -43,19 +44,19 @@ class MemoToolbar extends StatelessWidget {
               IconButton(
                 tooltip: 'コピー',
                 onPressed: blank ? null : onCopy,
-                icon: const Icon(Icons.copy_rounded, size: 21),
+                icon: const Icon(CupertinoIcons.square_on_square),
               ),
               Builder(
                 builder: (context) => IconButton(
                   tooltip: '共有',
                   onPressed: blank ? null : () => onShare(_rectOf(context)),
-                  icon: const Icon(Icons.ios_share_rounded, size: 21),
+                  icon: const Icon(CupertinoIcons.share),
                 ),
               ),
               IconButton(
                 tooltip: 'ページを削除',
                 onPressed: blank ? null : onDelete,
-                icon: const Icon(Icons.delete_outline_rounded, size: 22),
+                icon: const Icon(CupertinoIcons.trash),
               ),
               Expanded(
                 child: _Status(
@@ -68,10 +69,12 @@ class MemoToolbar extends StatelessWidget {
                   notice: notice,
                 ),
               ),
-              IconButton.filledTonal(
+              IconButton(
                 tooltip: '新しいページ',
                 onPressed: onNewPage,
-                icon: const Icon(Icons.add_rounded),
+                // 唯一の「進む」操作なので、色は足さずに少しだけ濃く大きくする。
+                color: Theme.of(context).colorScheme.onSurface,
+                icon: const Icon(CupertinoIcons.add, size: 23),
               ),
             ],
           );
@@ -111,7 +114,7 @@ class _Status extends StatelessWidget {
             duration: const Duration(milliseconds: 200),
             child: Icon(
               Icons.check_rounded,
-              size: 14,
+              size: 13,
               color: colors.primary,
               semanticLabel: saved ? '保存済み' : null,
             ),
@@ -125,10 +128,11 @@ class _Status extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: 11,
+                  letterSpacing: 0.4,
                   color: notice == null
                       ? colors.onSurfaceVariant
-                      : colors.primary,
+                      : colors.onSurface,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),

@@ -7,6 +7,11 @@ import 'memo_book.dart';
 /// 下向きにこの距離だけなぞったら、キーボードを閉じる。
 const _dismissDistance = 48.0;
 
+/// 紙の角の丸み。
+const cardRadius = BorderRadius.all(Radius.circular(24));
+
+const _padding = EdgeInsets.fromLTRB(24, 24, 24, 28);
+
 /// 1 ページ分の紙。全面が入力欄になっている。
 class MemoCard extends StatefulWidget {
   const MemoCard({
@@ -50,23 +55,24 @@ class _MemoCardState extends State<MemoCard> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final faint = colors.onSurfaceVariant.withValues(alpha: 0.75);
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final style = TextStyle(
+      fontSize: 17,
+      height: 1.65,
+      leadingDistribution: TextLeadingDistribution.even,
+      letterSpacing: 0.3,
+      color: colors.onSurface,
+    );
 
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: dark ? 0.3 : 0.08),
-            blurRadius: 12,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        borderRadius: cardRadius,
+        // 暗い画面では影が見えないので、代わりに細い縁で紙を浮かせる。
+        border: dark ? Border.all(color: colors.outlineVariant) : null,
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: cardRadius,
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -89,21 +95,27 @@ class _MemoCardState extends State<MemoCard> {
                   textAlignVertical: TextAlignVertical.top,
                   // 1 画面に収まるメモでも、文字の上をなぞってキーボードを閉じられるようにする。
                   scrollPhysics: const AlwaysScrollableScrollPhysics(),
-                  style: TextStyle(
-                    fontSize: 17,
-                    height: 1.7,
-                    color: colors.onSurface,
-                  ),
+                  cursorRadius: const Radius.circular(1),
+                  // 行間まで伸ばさず、文字の高さに合わせる。
+                  cursorHeight: MediaQuery.textScalerOf(context).scale(21),
+                  style: style,
                   decoration: InputDecoration(
                     hintText: 'ここにメモ',
-                    hintStyle: TextStyle(color: faint),
+                    hintStyle: TextStyle(
+                      color: colors.onSurfaceVariant.withValues(alpha: 0.55),
+                    ),
                     border: InputBorder.none,
-                    contentPadding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                    contentPadding: _padding,
                   ),
                 ),
               ),
             ),
-            if (widget.showTip) _SwipeTip(memo: widget.memo, color: faint),
+            if (widget.showTip)
+              _SwipeTip(
+                memo: widget.memo,
+                hintStyle: style,
+                color: colors.onSurfaceVariant.withValues(alpha: 0.7),
+              ),
           ],
         ),
       ),
@@ -111,11 +123,18 @@ class _MemoCardState extends State<MemoCard> {
   }
 }
 
-/// 書き始めるまでの間、紙の下端に出す小さな案内。
+/// 書き始めるまでの間、ヒント文のすぐ下に添える小さな案内。
 class _SwipeTip extends StatelessWidget {
-  const _SwipeTip({required this.memo, required this.color});
+  const _SwipeTip({
+    required this.memo,
+    required this.hintStyle,
+    required this.color,
+  });
 
   final Memo memo;
+
+  /// ヒント文の書式。1 行分の高さだけ下げて置くために使う。
+  final TextStyle hintStyle;
   final Color color;
 
   @override
@@ -123,9 +142,13 @@ class _SwipeTip extends StatelessWidget {
     return IgnorePointer(
       child: LayoutBuilder(
         builder: (context, constraints) {
-          // 狭いときや文字が大きいときは、ヒント文と重なるので出さない。
-          final needed = MediaQuery.textScalerOf(context).scale(13) * 11;
-          if (constraints.maxHeight < needed) return const SizedBox.shrink();
+          final scaler = MediaQuery.textScalerOf(context);
+          final hintSize = scaler.scale(hintStyle.fontSize!);
+          // 狭いときや文字が大きいときは、ヒント文が折り返して重なるので出さない。
+          if (constraints.maxHeight < scaler.scale(13) * 11 ||
+              constraints.maxWidth - _padding.horizontal < hintSize * 6) {
+            return const SizedBox.shrink();
+          }
           return ListenableBuilder(
             listenable: memo.controller,
             builder: (context, child) => AnimatedOpacity(
@@ -133,16 +156,19 @@ class _SwipeTip extends StatelessWidget {
               duration: const Duration(milliseconds: 150),
               child: child,
             ),
-            child: Align(
-              alignment: Alignment.bottomCenter,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
-                child: Text(
-                  '書いたら左へスワイプ。\n次の新しいページがめくれます',
-                  textAlign: TextAlign.center,
-                  maxLines: 4,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 13, height: 1.6, color: color),
+            child: Padding(
+              padding: _padding.copyWith(
+                top: _padding.top + hintSize * hintStyle.height! + 8,
+              ),
+              child: Text(
+                '書いたら、左へスワイプで新しいページ',
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.6,
+                  letterSpacing: 0.2,
+                  color: color,
                 ),
               ),
             ),

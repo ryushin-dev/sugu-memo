@@ -18,7 +18,11 @@ class AdBanner extends StatelessWidget {
         '広告エリア（Webプレビューでは表示されません）',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+        style: TextStyle(
+          fontSize: 10,
+          letterSpacing: 0.4,
+          color: colors.onSurfaceVariant.withValues(alpha: 0.7),
+        ),
       ),
     );
   }

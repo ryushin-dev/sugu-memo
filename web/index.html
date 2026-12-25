@@ -33,12 +33,13 @@
   <!-- <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"> -->
 
   <!-- 読み込み中から、アプリの背景（lib/theme.dart の surface）と同じ色にする。 -->
-  <meta name="theme-color" content="#F2EADC" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#1B1814" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#F4F0E9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#191613" media="(prefers-color-scheme: dark)">
   <style>
-    body { background: #F2EADC; }
+    html, body { background: #F4F0E9; }
     @media (prefers-color-scheme: dark) {
-      body { background: #1B1814; }
+      html, body { background: #191613; }
     }
   </style>
 
@@ -46,7 +47,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="すぐメモ">
-  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>

@@ -56,9 +56,20 @@ flutter build web --base-href /sugu-memo/  # Web プレビュー
 | `lib/memo_card.dart` | 1 ページ分の紙(入力欄) |
 | `lib/page_drag_layer.dart` | 入力欄の上でも確実にめくれるようにする層 |
 | `lib/page_indicator.dart` / `lib/memo_toolbar.dart` | ページ位置の表示、ツールバー |
+| `lib/theme.dart` | 配色と部品の見た目 |
 | `lib/ad_banner*.dart` | バナー広告(Web はプレースホルダー) |
 
 **新しいページの仕組み:** ページの並びの末尾には、常に空のページが 1 枚あります。書き始めると次の空ページが足され、空のページは保存されません。スワイプの行き過ぎを検知する方式と違い、「新しいページを作る」操作が普通のページ送りと同じになります。
+
+## アイコンと起動画面
+
+アイコンの原画は `tool/generate_icons.dart` にベクターで描いてあります。絵柄を変えたら次を実行すると、iOS・Android・Web の全サイズを書き出します。
+
+```sh
+flutter test tool/generate_icons.dart
+```
+
+起動画面は、紙の背景と同じ色です(ライト / ダーク)。色を変えるときは、`lib/theme.dart` の冒頭に挙げたファイルも合わせて直してください。
 
 ## 広告
 
