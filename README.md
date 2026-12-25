@@ -7,6 +7,14 @@
 - 一覧・タイトル・フォルダはありません。
 - 画面下部にバナー広告を表示します。
 
+## Web プレビュー
+
+<https://ryushin-dev.github.io/sugu-memo/>
+
+iPhone などのブラウザで画面と操作感を確認するためのものです。`main` への push で `.github/workflows/pages.yml` が動き、GitHub Pages に公開されます。
+
+Web プレビューに実際の広告は表示されません。画面下部には、広告と同じ高さ(50px)のプレースホルダーだけを表示します。メモは開いたブラウザ内に保存され、アプリ版とは共有されません。
+
 ## ビルド方法
 
 Flutter stable(Dart 3.14.4 以上)が必要です。
@@ -18,6 +26,7 @@ flutter test
 flutter run                      # 接続中の端末・エミュレータで実行
 flutter build apk                # Android
 flutter build ios --no-codesign  # iOS(macOS のみ・署名なし)
+flutter build web --base-href /sugu-memo/  # Web プレビュー
 ```
 
 ## 広告
@@ -34,7 +43,7 @@ flutter build ios --no-codesign  # iOS(macOS のみ・署名なし)
 | --- | --- |
 | iOS アプリ ID(`GADApplicationIdentifier`) | `ios/Runner/Info.plist` |
 | Android アプリ ID(`APPLICATION_ID`) | `android/app/src/main/AndroidManifest.xml` |
-| バナー広告ユニット ID(iOS / Android) | `lib/ad_banner.dart` |
+| バナー広告ユニット ID(iOS / Android) | `lib/ad_banner_io.dart` |
 
 本番広告の配信前に、同意取得(UMP / ATT)と iOS の `SKAdNetworkItems` の設定も必要に応じて行ってください。
 

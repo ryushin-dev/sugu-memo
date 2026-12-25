@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sugu_memo/ad_banner.dart';
+import 'package:sugu_memo/ad_banner_web.dart' as web;
 import 'package:sugu_memo/main.dart';
 import 'package:sugu_memo/memo_page.dart';
 
@@ -65,5 +66,16 @@ void main() {
 
     expect(tester.getSize(find.byType(AdBanner)).height, 0);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Web プレビューでは広告の代替を 50px で表示する', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: Column(children: [web.AdBanner()])),
+      ),
+    );
+
+    expect(tester.getSize(find.byType(web.AdBanner)).height, 50);
+    expect(find.text('広告エリア（Webプレビューでは表示されません）'), findsOneWidget);
   });
 }
