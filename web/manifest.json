@@ -3,9 +3,9 @@
     "short_name": "すぐメモ",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "起動してすぐ書ける、1画面だけのメモアプリ。",
+    "background_color": "#F2EADC",
+    "theme_color": "#F2EADC",
+    "description": "起動してすぐ書ける、ページをめくるメモ帳。",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

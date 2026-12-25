@@ -1,13 +1,36 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// メモ本文の保存キー。
-const memoKey = 'memo';
+import 'memo_book.dart';
+import 'memo_card.dart';
+import 'memo_toolbar.dart';
+import 'page_drag_layer.dart';
+import 'page_indicator.dart';
 
 /// 入力が止まってから保存するまでの待ち時間。
 const saveDelay = Duration(milliseconds: 400);
+
+/// 削除を元に戻せる時間。
+const undoDuration = Duration(seconds: 5);
+
+/// 一度でもページをめくったら true。以後、めくり方の案内を出さない。
+const swipeTipDoneKey = 'swipe_tip_done';
+
+const _turnDuration = Duration(milliseconds: 320);
+const _savedDuration = Duration(milliseconds: 1200);
+const _noticeDuration = Duration(milliseconds: 1600);
+
+/// 広い画面でも読みやすい行の長さに収める。
+const _maxContentWidth = 720.0;
+
+/// これより低いとき(横向きでキーボードを開いたときなど)は、書く場所を優先して
+/// 広告を隠す。
+const _minHeightForBanner = 280.0;
 
 class MemoPage extends StatefulWidget {
   const MemoPage({super.key, required this.prefs, required this.banner});
@@ -19,72 +42,404 @@ class MemoPage extends StatefulWidget {
   State<MemoPage> createState() => _MemoPageState();
 }
 
-class _MemoPageState extends State<MemoPage> {
-  late final TextEditingController _controller;
+class _MemoPageState extends State<MemoPage>
+    with SingleTickerProviderStateMixin {
+  late final MemoBook _book;
+  late final PageController _pageController;
   late final AppLifecycleListener _lifecycle;
+
+  /// 削除や復元でページが入れ替わったときに、現れる動きをつける。
+  late final AnimationController _appear;
+
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
+
+  /// 表示中の「元に戻す」。
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _undoBar;
+
   Timer? _saveTimer;
+  Timer? _savedTimer;
+  Timer? _noticeTimer;
+  bool _saved = false;
+  String? _notice;
+  late bool _showTip;
+
+  /// ボタン操作によるページ送りの途中か。
+  bool _turning = false;
+
+  /// ページ送りが止まったら、そのページの入力を始めるか。
+  bool _focusOnSettle = false;
 
   @override
   void initState() {
     super.initState();
-    final text = widget.prefs.getString(memoKey) ?? '';
-    _controller = TextEditingController.fromValue(
-      TextEditingValue(
-        text: text,
-        selection: TextSelection.collapsed(offset: text.length),
-      ),
+    _book = MemoBook.load(widget.prefs);
+    _showTip = !(widget.prefs.getBool(swipeTipDoneKey) ?? false);
+    // 隣のページの端を少し見せて、めくれることを伝える。
+    _pageController = PageController(
+      initialPage: _book.current,
+      viewportFraction: 0.93,
+    );
+    _appear = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 220),
+      value: 1,
     );
     // 待ち時間中にアプリを離れても、最後の入力を失わないようにする。
-    _lifecycle = AppLifecycleListener(onInactive: _flush, onHide: _flush);
+    _lifecycle = AppLifecycleListener(onInactive: _save, onHide: _save);
+    // v1 のデータがあれば、すぐに新しい形式で保存し直す。
+    if (widget.prefs.containsKey(legacyMemoKey)) _save();
+    // ブラウザでは、触れる前にキーボードを開こうとしない。
+    if (!kIsWeb) _book.currentMemo.focusNode.requestFocus();
   }
 
   @override
   void dispose() {
-    _flush();
+    _save();
+    _savedTimer?.cancel();
+    _noticeTimer?.cancel();
     _lifecycle.dispose();
-    _controller.dispose();
+    _appear.dispose();
+    _pageController.dispose();
+    _book.dispose();
     super.dispose();
   }
 
-  void _scheduleSave(String _) {
+  // ---- 保存 ----
+
+  void _onChanged() {
     _saveTimer?.cancel();
-    _saveTimer = Timer(saveDelay, _save);
+    _saveTimer = Timer(saveDelay, () => _save(showCheck: true));
+    if (_book.updateTail()) setState(() {});
   }
 
-  void _flush() {
-    if (_saveTimer?.isActive ?? false) _save();
+  void _save({bool showCheck = false}) {
+    _saveTimer?.cancel();
+    unawaited(
+      _book.save().then((saved) {
+        if (!saved || !showCheck || !mounted) return;
+        setState(() => _saved = true);
+        _savedTimer?.cancel();
+        _savedTimer = Timer(
+          _savedDuration,
+          () => setState(() => _saved = false),
+        );
+      }),
+    );
   }
 
-  void _save() {
-    _saveTimer?.cancel();
-    unawaited(widget.prefs.setString(memoKey, _controller.text));
+  // ---- ページ送り ----
+
+  bool get _editing => _book.pages.any((memo) => memo.focusNode.hasFocus);
+
+  void _onPageChanged(int index) {
+    if (index == _book.current) return;
+    final editing = _editing;
+    setState(() {
+      _book.current = index;
+      _showTip = false;
+    });
+    widget.prefs.setBool(swipeTipDoneKey, true).ignore();
+    if (_turning) return;
+    unawaited(HapticFeedback.selectionClick());
+    // 書いている途中でめくったら、キーボードを開いたまま続きを書けるようにする。
+    if (editing) _book.currentMemo.focusNode.requestFocus();
   }
+
+  bool _onPageScroll(ScrollNotification notification) {
+    if (notification is ScrollEndNotification) {
+      // 通知の途中で位置を動かさないよう、処理が終わってから片付ける。
+      scheduleMicrotask(_settle);
+    }
+    return false;
+  }
+
+  /// ページ送りが止まったときの後始末。
+  void _settle() {
+    if (!mounted || !_pageController.hasClients) return;
+    final page = _pageController.page!;
+    if (_pageController.position.isScrollingNotifier.value ||
+        (page - page.round()).abs() > 0.01) {
+      return;
+    }
+    if (_book.tidy()) {
+      setState(() {});
+      _syncPosition();
+    }
+    final memo = _book.currentMemo;
+    final startNewPage = !kIsWeb && _book.current == _book.pages.length - 1;
+    if (!memo.focusNode.hasFocus &&
+        (_focusOnSettle || startNewPage || _editing)) {
+      memo.focusNode.requestFocus();
+    }
+    _focusOnSettle = false;
+    _save();
+  }
+
+  /// ページの増減でずれた表示位置を、開いているページに合わせる。
+  void _syncPosition() {
+    if (_pageController.page != _book.current) {
+      _pageController.jumpToPage(_book.current);
+    }
+  }
+
+  void _turnBy(int step) {
+    final index = _book.current + step;
+    if (index >= 0 && index < _book.pages.length) unawaited(_turnTo(index));
+  }
+
+  Future<void> _turnTo(int index) async {
+    _turning = true;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _pageController.jumpToPage(index);
+    } else {
+      await _pageController.animateToPage(
+        index,
+        duration: _turnDuration,
+        curve: Curves.easeOutCubic,
+      );
+    }
+    _turning = false;
+  }
+
+  // ---- ツールバー ----
+
+  void _newPage() {
+    final last = _book.pages.length - 1;
+    final focusNode = _book.pages[last].focusNode;
+    // まだ画面にない離れたページは、たどり着いてから入力を始める。
+    if (focusNode.context != null) {
+      focusNode.requestFocus();
+    } else {
+      _focusOnSettle = true;
+    }
+    if (_book.current != last) unawaited(_turnTo(last));
+  }
+
+  Future<void> _copy({String done = 'コピーしました'}) async {
+    try {
+      await Clipboard.setData(ClipboardData(text: _book.currentMemo.text));
+      _showNotice(done);
+    } catch (error) {
+      debugPrint('Copy failed: $error');
+      _showNotice('コピーできませんでした');
+    }
+  }
+
+  Future<void> _share(Rect? origin) async {
+    try {
+      await SharePlus.instance.share(
+        ShareParams(
+          text: _book.currentMemo.text,
+          sharePositionOrigin: origin,
+          mailToFallbackEnabled: false,
+        ),
+      );
+    } catch (error) {
+      // 共有に対応していないブラウザなど。本文を渡せるようにコピーで代える。
+      debugPrint('Share unavailable: $error');
+      if (mounted) await _copy(done: '共有の代わりにコピー');
+    }
+  }
+
+  void _showNotice(String message) {
+    if (!mounted) return;
+    setState(() => _notice = message);
+    _noticeTimer?.cancel();
+    _noticeTimer = Timer(_noticeDuration, () => setState(() => _notice = null));
+  }
+
+  void _delete() {
+    _replacePages(_book.deleteCurrent);
+    if (_book.deletedCount == 0) return;
+
+    final count = _book.deletedCount;
+    final messenger = _messengerKey.currentState!..removeCurrentSnackBar();
+    final undoBar = _undoBar = messenger.showSnackBar(
+      SnackBar(
+        content: Text(count == 1 ? 'ページを削除しました' : '$countページを削除しました'),
+        duration: undoDuration,
+        // 操作ボタンがあると既定では消えないため、時間で閉じるよう指定する。
+        persist: false,
+        behavior: SnackBarBehavior.floating,
+        action: SnackBarAction(label: '元に戻す', onPressed: _undoDelete),
+      ),
+    );
+    unawaited(
+      undoBar.closed.then((_) {
+        // 続けて削除したときは、新しい表示が前のページもまとめて引き継ぐ。
+        if (mounted && identical(_undoBar, undoBar)) _book.forgetDeleted();
+      }),
+    );
+  }
+
+  void _undoDelete() {
+    _undoBar = null;
+    _replacePages(_book.restoreDeleted);
+  }
+
+  /// 開いているページが入れ替わる変更を行い、表示と保存に反映する。
+  void _replacePages(VoidCallback change) {
+    final editing = _editing;
+    setState(change);
+    _syncPosition();
+    if (editing) _book.currentMemo.focusNode.requestFocus();
+    if (!MediaQuery.disableAnimationsOf(context)) _appear.forward(from: 0);
+    _save();
+  }
+
+  // ---- 表示 ----
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _controller,
-                onChanged: _scheduleSave,
-                autofocus: true,
-                expands: true,
-                maxLines: null,
-                keyboardType: TextInputType.multiline,
-                textAlignVertical: TextAlignVertical.top,
-                style: const TextStyle(fontSize: 18, height: 1.5),
-                decoration: const InputDecoration(
-                  hintText: 'メモを入力',
-                  border: InputBorder.none,
-                  contentPadding: EdgeInsets.all(16),
+    final colors = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+
+    final toolbar = Center(
+      key: const ValueKey('toolbar'),
+      heightFactor: 1,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: _maxContentWidth),
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: MemoToolbar(
+            controller: _book.currentMemo.controller,
+            saved: _saved,
+            notice: _notice,
+            onCopy: _copy,
+            onShare: _share,
+            onDelete: _delete,
+            onNewPage: _newPage,
+          ),
+        ),
+      ),
+    );
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+          .copyWith(
+            statusBarColor: Colors.transparent,
+            systemNavigationBarColor: colors.surface,
+          ),
+      child: Scaffold(
+        body: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final banner = Offstage(
+                key: const ValueKey('banner'),
+                offstage: constraints.maxHeight < _minHeightForBanner,
+                child: widget.banner,
+              );
+              return Column(
+                children: [
+                  Expanded(child: _buildPages()),
+                  // 文字を大きくする設定でも、操作部分が紙の場所を奪わないようにする。
+                  MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: 1.4,
+                    child: PageIndicator(
+                      current: _book.current,
+                      length: _book.pages.length,
+                      onTurn: _turnTo,
+                    ),
+                  ),
+                  // キーボードを開いている間は、ツールバーをそのすぐ上に置く。
+                  if (keyboardOpen) banner,
+                  MediaQuery.withClampedTextScaling(
+                    key: const ValueKey('toolbar-scale'),
+                    maxScaleFactor: 1.4,
+                    child: toolbar,
+                  ),
+                  if (!keyboardOpen) banner,
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPages() {
+    // 削除の表示が紙の上だけに出て、ツールバーや広告を覆わないようにする。
+    return ScaffoldMessenger(
+      key: _messengerKey,
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        resizeToAvoidBottomInset: false,
+        primary: false,
+        body: NotificationListener<ScrollNotification>(
+          onNotification: _onPageScroll,
+          child: PageDragLayer(
+            controller: _pageController,
+            onWheelTurn: _turnBy,
+            child: PageView.builder(
+              // 紙の影が下端で切れないようにする。
+              clipBehavior: Clip.none,
+              controller: _pageController,
+              onPageChanged: _onPageChanged,
+              itemCount: _book.pages.length,
+              findChildIndexCallback: (key) {
+                final index = _book.pages.indexWhere((memo) => memo.key == key);
+                return index < 0 ? null : index;
+              },
+              itemBuilder: _buildPage,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPage(BuildContext context, int index) {
+    final memo = _book.pages[index];
+    final isCurrent = index == _book.current;
+
+    return AnimatedBuilder(
+      key: memo.key,
+      animation: Listenable.merge([_pageController, _appear]),
+      builder: (context, child) {
+        // 離れたページほど、わずかに小さく薄くする。
+        final position = _pageController.position;
+        final page = position.hasContentDimensions
+            ? _pageController.page!
+            : _book.current.toDouble();
+        final distance = (page - index).abs().clamp(0.0, 1.0);
+        final appear = index == _book.current
+            ? Curves.easeOut.transform(_appear.value)
+            : 1.0;
+        return Opacity(
+          opacity: (1 - 0.45 * distance) * appear,
+          child: Transform.scale(
+            scale: 1 - 0.05 * distance - 0.04 * (1 - appear),
+            // 隣のページは手前の端を動かさず、画面の端から見えるようにする。
+            alignment: switch (index - page) {
+              > 0 => Alignment.centerLeft,
+              < 0 => Alignment.centerRight,
+              _ => Alignment.center,
+            },
+            child: child,
+          ),
+        );
+      },
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _maxContentWidth),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
+            // 端に見えている隣のページは、触れるとめくれる。
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: isCurrent ? null : () => _turnTo(index),
+              child: IgnorePointer(
+                ignoring: !isCurrent,
+                child: MemoCard(
+                  memo: memo,
+                  showTip: _showTip,
+                  onChanged: _onChanged,
                 ),
               ),
             ),
-            widget.banner,
-          ],
+          ),
         ),
       ),
     );

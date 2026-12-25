@@ -18,7 +18,7 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="起動してすぐ書ける、1画面だけのメモアプリ。">
+  <meta name="description" content="起動してすぐ書ける、ページをめくるメモ帳。">
 
   <!--
     Uncomment the tag below to lay the app out underneath the parts of the
@@ -31,6 +31,16 @@
     which is what `SafeArea` is for.
   -->
   <!-- <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"> -->
+
+  <!-- 読み込み中から、アプリの背景（lib/theme.dart の surface）と同じ色にする。 -->
+  <meta name="theme-color" content="#F2EADC" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1B1814" media="(prefers-color-scheme: dark)">
+  <style>
+    body { background: #F2EADC; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #1B1814; }
+    }
+  </style>
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">

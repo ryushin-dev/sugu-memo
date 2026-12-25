@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'ad_banner.dart';
 import 'memo_page.dart';
+import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -24,13 +25,8 @@ class SuguMemoApp extends StatelessWidget {
       locale: const Locale('ja'),
       supportedLocales: const [Locale('ja')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: ThemeData(colorScheme: .fromSeed(seedColor: Colors.amber)),
-      darkTheme: ThemeData(
-        colorScheme: .fromSeed(
-          seedColor: Colors.amber,
-          brightness: Brightness.dark,
-        ),
-      ),
+      theme: memoTheme(Brightness.light),
+      darkTheme: memoTheme(Brightness.dark),
       home: MemoPage(prefs: prefs, banner: const AdBanner()),
     );
   }
