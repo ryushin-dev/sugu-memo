@@ -6,11 +6,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'match_flash.dart';
 import 'memo_book.dart';
 import 'memo_card.dart';
 import 'memo_toolbar.dart';
 import 'page_drag_layer.dart';
 import 'page_indicator.dart';
+import 'search_page.dart';
+import 'theme.dart';
 
 /// 入力が止まってから保存するまでの待ち時間。
 const saveDelay = Duration(milliseconds: 400);
@@ -24,9 +27,6 @@ const swipeTipDoneKey = 'swipe_tip_done';
 const _turnDuration = Duration(milliseconds: 380);
 const _savedDuration = Duration(milliseconds: 1200);
 const _noticeDuration = Duration(milliseconds: 1600);
-
-/// 広い画面でも読みやすい行の長さに収める。
-const _maxContentWidth = 720.0;
 
 /// これより低いとき(横向きでキーボードを開いたときなど)は、書く場所を優先して
 /// 広告を隠す。
@@ -69,6 +69,12 @@ class _MemoPageState extends State<MemoPage>
   /// ページ送りが止まったら、そのページの入力を始めるか。
   bool _focusOnSettle = false;
 
+  /// 検索語。結果から開いたページが違ったときに、続きから探せるよう残しておく。
+  final _query = TextEditingController();
+
+  /// 検索で開いたページと、その中で一致した箇所。
+  (Memo, MatchHighlight)? _highlight;
+
   @override
   void initState() {
     super.initState();
@@ -100,6 +106,7 @@ class _MemoPageState extends State<MemoPage>
     _lifecycle.dispose();
     _appear.dispose();
     _pageController.dispose();
+    _query.dispose();
     _book.dispose();
     super.dispose();
   }
@@ -137,6 +144,7 @@ class _MemoPageState extends State<MemoPage>
     setState(() {
       _book.current = index;
       _showTip = false;
+      _highlight = null;
     });
     widget.prefs.setBool(swipeTipDoneKey, true).ignore();
     if (_turning) return;
@@ -215,6 +223,32 @@ class _MemoPageState extends State<MemoPage>
     if (_book.current != last) unawaited(_turnTo(last));
   }
 
+  Future<void> _search() async {
+    final origin = _book.currentMemo;
+    final texts = [for (final memo in _book.pages) memo.text];
+    // 前の検索語が残っていれば、そのまま打って置き換えられるようにする。
+    _query.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: _query.text.length,
+    );
+    final hit = await showSearchPage(context, texts: texts, query: _query);
+    if (!mounted) return;
+    if (hit == null) {
+      _query.clear();
+      return;
+    }
+
+    // 見つけた箇所をまず読めるよう、キーボードは開かない。
+    origin.focusNode.unfocus();
+    final memo = _book.pages[hit.index];
+    if (hit.index != _book.current) {
+      _turning = true;
+      _pageController.jumpToPage(hit.index);
+      _turning = false;
+    }
+    setState(() => _highlight = (memo, MatchHighlight(memo.text, hit.matches)));
+  }
+
   Future<void> _copy({String done = 'コピーしました'}) async {
     try {
       await Clipboard.setData(ClipboardData(text: _book.currentMemo.text));
@@ -279,7 +313,10 @@ class _MemoPageState extends State<MemoPage>
   /// 開いているページが入れ替わる変更を行い、表示と保存に反映する。
   void _replacePages(VoidCallback change) {
     final editing = _editing;
-    setState(change);
+    setState(() {
+      change();
+      _highlight = null;
+    });
     _syncPosition();
     if (editing) _book.currentMemo.focusNode.requestFocus();
     if (!MediaQuery.disableAnimationsOf(context)) _appear.forward(from: 0);
@@ -290,15 +327,13 @@ class _MemoPageState extends State<MemoPage>
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
 
     final toolbar = Center(
       key: const ValueKey('toolbar'),
       heightFactor: 1,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: _maxContentWidth),
+        constraints: const BoxConstraints(maxWidth: maxContentWidth),
         child: Padding(
           padding: const EdgeInsets.only(bottom: 4),
           child: MemoToolbar(
@@ -308,6 +343,7 @@ class _MemoPageState extends State<MemoPage>
             onCopy: _copy,
             onShare: _share,
             onDelete: _delete,
+            onSearch: _search,
             onNewPage: _newPage,
           ),
         ),
@@ -315,11 +351,7 @@ class _MemoPageState extends State<MemoPage>
     );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
-          .copyWith(
-            statusBarColor: Colors.transparent,
-            systemNavigationBarColor: colors.surface,
-          ),
+      value: systemUiStyle(Theme.of(context)),
       child: Scaffold(
         body: SafeArea(
           child: LayoutBuilder(
@@ -429,7 +461,7 @@ class _MemoPageState extends State<MemoPage>
       },
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: _maxContentWidth),
+          constraints: const BoxConstraints(maxWidth: maxContentWidth),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(5, 12, 5, 10),
             // 端に見えている隣のページは、触れるとめくれる。
@@ -451,6 +483,11 @@ class _MemoPageState extends State<MemoPage>
                     memo: memo,
                     showTip: _showTip,
                     onChanged: _onChanged,
+                    highlight: switch (_highlight) {
+                      (final found, final highlight) when found == memo =>
+                        highlight,
+                      _ => null,
+                    },
                   ),
                 ),
               ),

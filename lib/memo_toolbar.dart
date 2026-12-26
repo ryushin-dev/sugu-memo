@@ -11,6 +11,7 @@ class MemoToolbar extends StatelessWidget {
     required this.onCopy,
     required this.onShare,
     required this.onDelete,
+    required this.onSearch,
     required this.onNewPage,
   });
 
@@ -28,12 +29,16 @@ class MemoToolbar extends StatelessWidget {
   /// 引数は共有ボタンの位置。iPad の共有シートの表示位置に使う。
   final ValueChanged<Rect?> onShare;
   final VoidCallback onDelete;
+  final VoidCallback onSearch;
   final VoidCallback onNewPage;
 
   @override
   Widget build(BuildContext context) {
+    // 幅の狭いスマートフォンでは、文字数やお知らせの場所を残すためにボタンを詰める。
+    final narrow = MediaQuery.sizeOf(context).width < 380;
+    final buttonWidth = narrow ? 44.0 : 48.0;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: EdgeInsets.symmetric(horizontal: narrow ? 8 : 12),
       child: ListenableBuilder(
         listenable: controller,
         builder: (context, _) {
@@ -41,22 +46,31 @@ class MemoToolbar extends StatelessWidget {
           final blank = text.trim().isEmpty;
           return Row(
             children: [
-              IconButton(
-                tooltip: 'コピー',
-                onPressed: blank ? null : onCopy,
-                icon: const Icon(CupertinoIcons.square_on_square),
-              ),
-              Builder(
-                builder: (context) => IconButton(
-                  tooltip: '共有',
-                  onPressed: blank ? null : () => onShare(_rectOf(context)),
-                  icon: const Icon(CupertinoIcons.share),
+              SizedBox(
+                width: buttonWidth,
+                child: IconButton(
+                  tooltip: 'コピー',
+                  onPressed: blank ? null : onCopy,
+                  icon: const Icon(CupertinoIcons.square_on_square),
                 ),
               ),
-              IconButton(
-                tooltip: 'ページを削除',
-                onPressed: blank ? null : onDelete,
-                icon: const Icon(CupertinoIcons.trash),
+              Builder(
+                builder: (context) => SizedBox(
+                  width: buttonWidth,
+                  child: IconButton(
+                    tooltip: '共有',
+                    onPressed: blank ? null : () => onShare(_rectOf(context)),
+                    icon: const Icon(CupertinoIcons.share),
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: buttonWidth,
+                child: IconButton(
+                  tooltip: 'ページを削除',
+                  onPressed: blank ? null : onDelete,
+                  icon: const Icon(CupertinoIcons.trash),
+                ),
               ),
               Expanded(
                 child: _Status(
@@ -69,12 +83,23 @@ class MemoToolbar extends StatelessWidget {
                   notice: notice,
                 ),
               ),
-              IconButton(
-                tooltip: '新しいページ',
-                onPressed: onNewPage,
-                // 唯一の「進む」操作なので、色は足さずに少しだけ濃く大きくする。
-                color: Theme.of(context).colorScheme.onSurface,
-                icon: const Icon(CupertinoIcons.add, size: 23),
+              SizedBox(
+                width: buttonWidth,
+                child: IconButton(
+                  tooltip: '検索',
+                  onPressed: onSearch,
+                  icon: const Icon(CupertinoIcons.search),
+                ),
+              ),
+              SizedBox(
+                width: buttonWidth,
+                child: IconButton(
+                  tooltip: '新しいページ',
+                  onPressed: onNewPage,
+                  // 唯一の「進む」操作なので、色は足さずに少しだけ濃く大きくする。
+                  color: Theme.of(context).colorScheme.onSurface,
+                  icon: const Icon(CupertinoIcons.add, size: 23),
+                ),
               ),
             ],
           );
@@ -105,7 +130,7 @@ class _Status extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final notice = this.notice;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [

@@ -1,14 +1,20 @@
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'match_flash.dart';
 import 'memo_book.dart';
+import 'theme.dart';
 
 /// 下向きにこの距離だけなぞったら、キーボードを閉じる。
 const _dismissDistance = 48.0;
 
 /// 紙の角の丸み。
 const cardRadius = BorderRadius.all(Radius.circular(24));
+
+/// 検索で開いたとき、一致した箇所に印を出しておく時間。
+const _flashDuration = Duration(milliseconds: 2400);
 
 const _padding = EdgeInsets.fromLTRB(24, 24, 24, 28);
 
@@ -19,6 +25,7 @@ class MemoCard extends StatefulWidget {
     required this.memo,
     required this.showTip,
     required this.onChanged,
+    this.highlight,
   });
 
   final Memo memo;
@@ -27,12 +34,99 @@ class MemoCard extends StatefulWidget {
   final bool showTip;
   final VoidCallback onChanged;
 
+  /// 渡されると、その箇所が見える位置まで送り、しばらく印を出す。
+  final MatchHighlight? highlight;
+
   @override
   State<MemoCard> createState() => _MemoCardState();
 }
 
-class _MemoCardState extends State<MemoCard> {
+class _MemoCardState extends State<MemoCard>
+    with SingleTickerProviderStateMixin {
   double _pulled = 0;
+
+  final _scrollController = ScrollController();
+  late final _flash = AnimationController(
+    vsync: this,
+    duration: _flashDuration,
+    value: 1,
+  );
+
+  /// しばらくはっきり見せてから、ゆっくり消す。
+  late final Animation<double> _flashOpacity = ReverseAnimation(
+    CurvedAnimation(
+      parent: _flash,
+      curve: const Interval(0.6, 1, curve: Curves.easeInOut),
+    ),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _startFlash();
+  }
+
+  @override
+  void didUpdateWidget(MemoCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(widget.highlight, oldWidget.highlight)) _startFlash();
+  }
+
+  @override
+  void dispose() {
+    _flash.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _startFlash() {
+    final highlight = widget.highlight;
+    if (highlight == null) return;
+    // 文字の位置は、配置が終わらないと分からない。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !identical(widget.highlight, highlight)) return;
+      _reveal(highlight.ranges.first);
+      _flash.forward(from: 0);
+    });
+  }
+
+  /// 画面の外にある [range] を、上から 3 分の 1 ほどの位置まで送る。
+  void _reveal(TextRange range) {
+    final editable = _findEditable()?.$1;
+    if (editable == null || !_scrollController.hasClients) return;
+    final boxes = editable.getBoxesForSelection(
+      TextSelection(baseOffset: range.start, extentOffset: range.end),
+    );
+    if (boxes.isEmpty) return;
+    final box = boxes.first;
+    final height = editable.size.height;
+    if (box.top >= 0 && box.bottom <= height) return;
+    final position = _scrollController.position;
+    position.jumpTo(
+      (position.pixels + box.top - height / 3).clamp(
+        position.minScrollExtent,
+        position.maxScrollExtent,
+      ),
+    );
+  }
+
+  (RenderEditable, Offset)? _findEditable() {
+    final card = context.findRenderObject();
+    RenderEditable? editable;
+    void visit(RenderObject child) {
+      if (editable != null) return;
+      if (child is RenderEditable) {
+        editable = child;
+      } else {
+        child.visitChildren(visit);
+      }
+    }
+
+    card?.visitChildren(visit);
+    final found = editable;
+    if (found == null || !found.hasSize) return null;
+    return (found, found.localToGlobal(Offset.zero, ancestor: card));
+  }
 
   /// 指を下へ動かした分を足していき、十分なぞったらキーボードを閉じる。
   void _pull(double? delta) {
@@ -76,6 +170,16 @@ class _MemoCardState extends State<MemoCard> {
         child: Stack(
           fit: StackFit.expand,
           children: [
+            CustomPaint(
+              painter: MatchFlashPainter(
+                highlight: widget.highlight,
+                controller: widget.memo.controller,
+                opacity: _flashOpacity,
+                color: matchColor(colors),
+                findEditable: _findEditable,
+                scrollController: _scrollController,
+              ),
+            ),
             // 入力欄がスクロールとして扱うのは文字のある範囲だけ。余白はここで受け取る。
             GestureDetector(
               excludeFromSemantics: true,
@@ -93,6 +197,7 @@ class _MemoCardState extends State<MemoCard> {
                   maxLines: null,
                   keyboardType: TextInputType.multiline,
                   textAlignVertical: TextAlignVertical.top,
+                  scrollController: _scrollController,
                   // 1 画面に収まるメモでも、文字の上をなぞってキーボードを閉じられるようにする。
                   scrollPhysics: const AlwaysScrollableScrollPhysics(),
                   cursorRadius: const Radius.circular(1),

@@ -1,4 +1,42 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// 広い画面でも読みやすい行の長さに収める。
+const maxContentWidth = 720.0;
+
+/// ステータスバーなどを、背景になじませる指定。
+SystemUiOverlayStyle systemUiStyle(ThemeData theme) =>
+    (theme.brightness == Brightness.dark
+            ? SystemUiOverlayStyle.light
+            : SystemUiOverlayStyle.dark)
+        .copyWith(
+          statusBarColor: Colors.transparent,
+          systemNavigationBarColor: theme.colorScheme.surface,
+        );
+
+/// 検索で一致した文字につける印の色。
+Color matchColor(ColorScheme colors) => colors.primary.withValues(
+  alpha: colors.brightness == Brightness.dark ? 0.36 : 0.28,
+);
+
+/// 台紙に置いた紙。暗い画面では影が見えないので、代わりに細い縁で浮かせる。
+BoxDecoration paperDecoration(ColorScheme colors, double radius) {
+  final dark = colors.brightness == Brightness.dark;
+  return BoxDecoration(
+    color: colors.surfaceContainerLowest,
+    borderRadius: BorderRadius.circular(radius),
+    border: dark ? Border.all(color: colors.outlineVariant) : null,
+    boxShadow: dark
+        ? null
+        : const [
+            BoxShadow(
+              color: Color(0x0F5C4522),
+              blurRadius: 3,
+              offset: Offset(0, 1),
+            ),
+          ],
+  );
+}
 
 /// 紙のメモ帳をイメージした配色。
 ///
