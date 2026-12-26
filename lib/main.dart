@@ -20,7 +20,7 @@ class SuguMemoApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'ぱらぱらメモ',
+      title: 'さらメモ',
       debugShowCheckedModeBanner: false,
       locale: const Locale('ja'),
       supportedLocales: const [Locale('ja')],

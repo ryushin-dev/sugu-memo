@@ -1,6 +1,6 @@
 {
-    "name": "ぱらぱらメモ",
-    "short_name": "ぱらぱらメモ",
+    "name": "さらメモ",
+    "short_name": "さらメモ",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#F4F0E9",
