@@ -329,19 +329,13 @@ class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
   }
 
   /// 帯をなぞって削除できるのは、めくり終わっているときだけ。
-  ///
-  /// 末尾の空ページは、新しいページとしていつも残しておく。
   bool _canSwipeDelete() =>
       _pageController.hasClients &&
       !_pageController.position.isScrollingNotifier.value &&
-      _book.current < _book.pages.length - 1;
+      _book.canDeleteCurrent;
 
   Future<void> _swipeDelete() async {
     final memo = _book.currentMemo;
-    if (memo.isBlank) {
-      _replacePages(_book.removeBlankCurrent);
-      return;
-    }
     // 確認を出すとキーボードが閉じるので、書いている途中だったかを先に見ておく。
     final editing = _editing;
     final confirmed = await confirmDelete(context, memo.text);
@@ -472,7 +466,7 @@ class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
                       saved: _saved,
                       notice: _notice,
                       onCopy: _copy,
-                      onDelete: _delete,
+                      onDelete: _book.canDeleteCurrent ? _delete : null,
                       onSearch: _search,
                       onNewPage: _newPage,
                     ),

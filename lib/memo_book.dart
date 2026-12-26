@@ -168,30 +168,24 @@ class MemoBook {
     return updateTail() || changed;
   }
 
-  /// 開いているページを削除する。空のページなら何もせず false を返す。
-  bool deleteCurrent() {
-    if (currentMemo.isBlank) return false;
-    _deleted.add((index: _current, memo: pages.removeAt(_current)));
-    _openNeighbor();
-    return true;
-  }
+  /// 開いているページを削除できるか。空のページ 1 枚だけなら、消すものがない。
+  bool get canDeleteCurrent => pages.length > 1 || !currentMemo.isBlank;
 
-  /// 開いている空のページを片付ける。末尾の空ページなら何もせず false を返す。
+  /// 開いているページを、空のページも含めて削除する。削除できなければ false。
   ///
-  /// 失うものがないので、元に戻す対象にはしない。
-  bool removeBlankCurrent() {
-    if (!currentMemo.isBlank || _current == pages.length - 1) return false;
-    _discard(pages.removeAt(_current));
-    _shiftDeleted(_current);
-    _openNeighbor();
-    return true;
-  }
-
-  /// 開いていたページがなくなった後に、続けて開くページを決める。
-  void _openNeighbor() {
-    // 最後のメモを消したときは、末尾の空ページではなく 1 つ前のメモを開く。
-    if (_current == pages.length - 1 && _current > 0) _current--;
+  /// 末尾の空ページを削除したときは、新しい空ページを補う。元に戻すと、
+  /// 補ったページは [updateTail] で片付き、削除したページが末尾に戻る。
+  bool deleteCurrent() {
+    if (!canDeleteCurrent) return false;
+    final memo = pages.removeAt(_current);
+    _deleted.add((index: _current, memo: memo));
+    // 空のページを消したときと、最後のメモを消して末尾の空ページしか後ろに
+    // ないときは、1 つ前を開く。それ以外は次のページがそのまま開く。
+    if (_current > 0 && (memo.isBlank || _current == pages.length - 1)) {
+      _current--;
+    }
     tidy();
+    return true;
   }
 
   /// 削除したページをすべて元の位置に戻し、そのページを開く。

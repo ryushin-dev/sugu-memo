@@ -221,19 +221,29 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('空にしたページは、確認なしで片付く', (tester) async {
+  testWidgets('空にしたページも、確認してから削除し、元に戻せる', (tester) async {
     usePhoneScreen(tester);
-    final prefs = await launch(tester, pages: ['A', 'B', 'C']);
+    final prefs = await launch(tester, pages: ['A', 'B', 'C'], current: 1);
     await tester.enterText(currentField(tester), '');
     await swipeUp(tester);
-    expect(find.text(question), findsNothing);
-    expect(find.text('元に戻す'), findsNothing);
-    expect(currentText(tester), 'B');
-    expect(savedPages(prefs), ['B', 'C']);
+    expect(find.text(question), findsOneWidget);
+    expect(find.text('空白のページ'), findsOneWidget);
+    await tester.tap(find.text('削除'));
+    await tester.pumpAndSettle();
+    expect(currentText(tester), 'A');
+    expect(savedPages(prefs), ['A', 'C']);
     expect(tester.widget<PageIndicator>(find.byType(PageIndicator)).length, 3);
+
+    await tester.tap(find.text('元に戻す'));
+    await tester.pumpAndSettle();
+    expect(currentText(tester), '');
+    final indicator = tester.widget<PageIndicator>(find.byType(PageIndicator));
+    expect(indicator.current, 1);
+    expect(indicator.length, 4);
+    expect(tester.takeException(), isNull);
   });
 
-  testWidgets('空のページを片付けても、前に削除したページを元の位置に戻せる', (tester) async {
+  testWidgets('続けて空のページを削除しても、まとめて元の位置に戻せる', (tester) async {
     usePhoneScreen(tester);
     final prefs = await launch(tester, pages: ['A', 'B', 'C', 'D'], current: 1);
     await swipeUp(tester);
@@ -242,22 +252,48 @@ void main() {
     expect(currentText(tester), 'C');
     await tester.enterText(currentField(tester), '');
     await swipeUp(tester);
-    expect(currentText(tester), 'D');
+    await tester.tap(find.text('削除'));
+    await tester.pumpAndSettle();
+    expect(currentText(tester), 'A');
+    expect(find.text('2ページを削除しました'), findsOneWidget);
     await tester.tap(find.text('元に戻す'));
     await tester.pumpAndSettle();
+    expect(currentText(tester), 'B');
     expect(savedPages(prefs), ['A', 'B', 'D']);
   });
 
-  testWidgets('末尾の空ページでは何も起きない', (tester) async {
+  testWidgets('末尾の空ページを削除すると 1 つ前が開き、元に戻せる', (tester) async {
     usePhoneScreen(tester);
-    await launch(tester, pages: ['A'], current: 1);
+    final prefs = await launch(tester, pages: ['A', 'B'], current: 2);
+    PageIndicator indicator() =>
+        tester.widget<PageIndicator>(find.byType(PageIndicator));
+    await swipeUp(tester);
+    expect(find.text(question), findsOneWidget);
+    await tester.tap(find.text('削除'));
+    await tester.pumpAndSettle();
+    expect(currentText(tester), 'B');
+    expect(indicator().current, 1);
+    expect(indicator().length, 3);
+    expect(savedPages(prefs), ['A', 'B']);
+
+    await tester.tap(find.text('元に戻す'));
+    await tester.pumpAndSettle();
+    expect(currentText(tester), '');
+    expect(indicator().current, 2);
+    expect(indicator().length, 3);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('空のページ 1 枚だけのときは何も起きない', (tester) async {
+    usePhoneScreen(tester);
+    await launch(tester);
     final top = tester.getTopLeft(currentField(tester)).dy;
     final gesture = await pull(tester, 90);
     expect(tester.getTopLeft(currentField(tester)).dy, top);
     await gesture.up();
     await tester.pumpAndSettle();
     expect(find.text(question), findsNothing);
-    expect(tester.widget<PageIndicator>(find.byType(PageIndicator)).length, 2);
+    expect(tester.widget<PageIndicator>(find.byType(PageIndicator)).length, 1);
   });
 
   testWidgets('帯のタップでは、これまでどおりめくれる', (tester) async {

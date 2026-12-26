@@ -30,7 +30,9 @@ class MemoToolbar extends StatelessWidget {
   final String? notice;
 
   final VoidCallback onCopy;
-  final VoidCallback onDelete;
+
+  /// 削除できるページがなければ null。空のページでも削除はできる。
+  final VoidCallback? onDelete;
   final VoidCallback onSearch;
   final VoidCallback onNewPage;
 
@@ -52,7 +54,7 @@ class MemoToolbar extends StatelessWidget {
               ),
               IconButton(
                 tooltip: 'ページを削除',
-                onPressed: blank ? null : onDelete,
+                onPressed: onDelete,
                 icon: const Icon(CupertinoIcons.trash),
               ),
               Expanded(

@@ -131,7 +131,33 @@ void main() {
     expect(find.text('コピーしました'), findsNothing);
   });
 
-  testWidgets('空のページではコピー・削除を押せない', (tester) async {
+  testWidgets('空のページもボタンで削除し、元に戻せる', (tester) async {
+    final prefs = await launch(tester, pages: ['A', 'B'], current: 2);
+    expect(currentText(tester), '');
+    await tester.tap(find.byTooltip('ページを削除'));
+    await tester.pumpAndSettle();
+    expect(currentText(tester), 'B');
+    expect(find.text('ページを削除しました'), findsOneWidget);
+    expect(savedPages(prefs), ['A', 'B']);
+    expect(savedCurrent(prefs), 1);
+
+    await tester.tap(find.text('元に戻す'));
+    await tester.pumpAndSettle();
+    expect(currentText(tester), '');
+    expect(savedCurrent(prefs), 2);
+  });
+
+  testWidgets('書き始めると、1 枚だけのページも削除できるようになる', (tester) async {
+    await launch(tester);
+    await tester.enterText(currentField(tester), 'A');
+    await tester.pump();
+    await tester.tap(find.byTooltip('ページを削除'));
+    await tester.pumpAndSettle();
+    expect(currentText(tester), '');
+    expect(find.text('元に戻す'), findsOneWidget);
+  });
+
+  testWidgets('空のページ 1 枚だけのときはコピー・削除を押せない', (tester) async {
     await launch(tester);
     for (final tooltip in ['コピー', 'ページを削除']) {
       final button = tester.widget<IconButton>(

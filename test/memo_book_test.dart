@@ -137,6 +137,51 @@ void main() {
     expect(texts(book), ['A', 'B', '']);
   });
 
+  test('途中の空ページを削除すると 1 つ前を開き、元に戻せる', () async {
+    final book = await open(['A', 'B', 'C'], current: 1);
+    book.currentMemo.controller.text = ' \n';
+    final memo = book.currentMemo;
+    expect(book.deleteCurrent(), isTrue);
+    expect(texts(book), ['A', 'C', '']);
+    expect(book.currentMemo.text, 'A');
+
+    book.restoreDeleted();
+    expect(texts(book), ['A', ' \n', 'C', '']);
+    expect(book.currentMemo, same(memo));
+  });
+
+  test('先頭の空ページを削除すると次を開く', () async {
+    final book = await open(['A', 'B']);
+    book.currentMemo.controller.text = '';
+    expect(book.deleteCurrent(), isTrue);
+    expect(texts(book), ['B', '']);
+    expect(book.currentMemo.text, 'B');
+  });
+
+  test('末尾の空ページを削除しても新しい空ページがあり、元に戻しても増えない', () async {
+    final book = await open(['A', 'B'], current: 2);
+    final memo = book.currentMemo;
+    expect(book.deleteCurrent(), isTrue);
+    expect(texts(book), ['A', 'B', '']);
+    expect(book.pages.last, isNot(same(memo)));
+    expect(book.currentMemo.text, 'B');
+
+    // 続けてメモも削除し、まとめて戻す。
+    book.deleteCurrent();
+    expect(texts(book), ['A', '']);
+    book.restoreDeleted();
+    expect(texts(book), ['A', 'B', '']);
+    expect(book.currentMemo, same(memo));
+  });
+
+  test('空ページ 1 枚だけなら削除できない', () async {
+    final book = await open([]);
+    expect(book.canDeleteCurrent, isFalse);
+    expect(book.deleteCurrent(), isFalse);
+    expect(texts(book), ['']);
+    expect(book.deletedCount, 0);
+  });
+
   test('続けて削除したページをまとめて元の並びに戻す', () async {
     final book = await open(['A', 'B', 'C', 'D'], current: 1);
     book

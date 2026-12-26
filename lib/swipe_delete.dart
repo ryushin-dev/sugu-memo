@@ -174,7 +174,7 @@ class SwipeDeleteHint extends StatelessWidget {
   }
 }
 
-/// 本文のうち、文字のある最初の行。
+/// 本文のうち、文字のある最初の行。空のページなら空文字。
 String firstLineOf(String text) {
   final body = text.trimLeft();
   final end = body.indexOf('\n');
@@ -227,7 +227,7 @@ class _ConfirmDialog extends StatelessWidget {
       ),
       contentPadding: const EdgeInsets.fromLTRB(24, 10, 24, 14),
       content: Text(
-        snippet,
+        snippet.isEmpty ? '空白のページ' : snippet,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
