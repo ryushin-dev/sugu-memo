@@ -39,7 +39,7 @@ double liftFor(double distance) {
   return _maxLift * (1 - math.exp(-pulled / 48));
 }
 
-/// 上へなぞる動きを受け取る、紙の下の帯。タップは [child] に届く。
+/// 上へなぞる動きを受け取る、ページ位置の帯。タップは [child] に届く。
 class SwipeDeleteStrip extends StatefulWidget {
   const SwipeDeleteStrip({
     super.key,

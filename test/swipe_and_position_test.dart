@@ -35,7 +35,8 @@ void main() {
   group('スワイプで新しいページを作る', () {
     for (final (name, start) in [
       ('文字の上', const Offset(300, 60)),
-      ('余白', const Offset(300, 400)),
+      ('余白', const Offset(300, 360)),
+      ('操作パネル', const Offset(300, 420)),
       ('紙の外側の端', const Offset(388, 300)),
     ]) {
       testWidgets('$nameから、キーボードを開いたまま続けて作れる', (tester) async {

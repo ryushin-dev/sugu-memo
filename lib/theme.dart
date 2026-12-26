@@ -107,7 +107,6 @@ ThemeData memoTheme(Brightness brightness) {
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       elevation: 0,
-      insetPadding: const EdgeInsets.fromLTRB(28, 0, 28, 10),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       contentTextStyle: TextStyle(fontSize: 14, color: colors.onInverseSurface),
     ),

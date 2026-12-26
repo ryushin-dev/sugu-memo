@@ -73,8 +73,8 @@ class MatchFlashPainter extends CustomPainter {
       ..color = color.withValues(alpha: color.a * opacity.value);
     canvas
       ..save()
-      ..translate(offset.dx, offset.dy)
-      ..clipRect((Offset.zero & editable.size).inflate(3));
+      // 文字と同じく、はみ出した分は紙の側で切り抜く。
+      ..translate(offset.dx, offset.dy);
     for (final range in highlight.ranges.take(_maxMarks)) {
       final boxes = editable.getBoxesForSelection(
         TextSelection(baseOffset: range.start, extentOffset: range.end),

@@ -5,6 +5,7 @@ import 'package:sugu_memo/ad_banner.dart';
 import 'package:sugu_memo/ad_banner_web.dart' as web;
 import 'package:sugu_memo/memo_book.dart';
 import 'package:sugu_memo/memo_page.dart';
+import 'package:sugu_memo/memo_panel.dart';
 
 import 'helpers.dart';
 
@@ -165,10 +166,14 @@ void main() {
 
           await launch(tester, pages: ['メモ' * 60, 'B']);
           final toolbar = tester.getRect(find.byTooltip('新しいページ'));
+          final panel = tester.getRect(find.byType(MemoPanel));
           final field = tester.getRect(currentField(tester));
+          final area = textArea(tester);
           expect(toolbar.bottom, lessThanOrEqualTo(size.height - keyboard));
-          expect(field.bottom, lessThanOrEqualTo(toolbar.top));
-          expect(field.height, greaterThan(40));
+          // 紙はパネルの後ろまで広がり、本文の行はパネルの手前で止まる。
+          expect(field.expandToInclude(panel), field);
+          expect(area.bottom, lessThanOrEqualTo(panel.top));
+          expect(area.height, greaterThan(30));
           for (final tooltip in ['コピー', 'ページを削除', '検索', '新しいページ']) {
             expect(
               tester.getSize(
@@ -185,7 +190,8 @@ void main() {
           await tester.tap(find.byTooltip('ページを削除'));
           await tester.pumpAndSettle();
           final undo = tester.getRect(find.byType(SnackBarAction));
-          expect(undo.bottom, lessThanOrEqualTo(toolbar.top));
+          expect(undo.bottom, lessThanOrEqualTo(panel.top));
+          expect(undo.top, greaterThanOrEqualTo(0));
           expect(tester.takeException(), isNull);
         });
       }

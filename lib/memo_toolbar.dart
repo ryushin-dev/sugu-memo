@@ -33,7 +33,7 @@ class MemoToolbar extends StatelessWidget {
     // 幅の狭いスマートフォンでは、文字数やお知らせの場所を残すために余白を詰める。
     final narrow = MediaQuery.sizeOf(context).width < 380;
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: narrow ? 8 : 12),
+      padding: EdgeInsets.symmetric(horizontal: narrow ? 0 : 4),
       child: ListenableBuilder(
         listenable: controller,
         builder: (context, _) {
@@ -98,21 +98,24 @@ class _Status extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final notice = this.notice;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 2),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          AnimatedOpacity(
-            opacity: saved && notice == null ? 1 : 0,
-            duration: const Duration(milliseconds: 200),
-            child: Icon(
-              Icons.check_rounded,
-              size: 13,
-              color: colors.primary,
-              semanticLabel: saved ? '保存済み' : null,
+          // お知らせの間は、狭い画面でも読み切れるよう場所を譲る。
+          if (notice == null) ...[
+            AnimatedOpacity(
+              opacity: saved ? 1 : 0,
+              duration: const Duration(milliseconds: 200),
+              child: Icon(
+                Icons.check_rounded,
+                size: 13,
+                color: colors.primary,
+                semanticLabel: saved ? '保存済み' : null,
+              ),
             ),
-          ),
-          const SizedBox(width: 4),
+            const SizedBox(width: 4),
+          ],
           Flexible(
             child: Semantics(
               liveRegion: notice != null,

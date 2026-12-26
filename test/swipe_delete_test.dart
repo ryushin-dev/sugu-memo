@@ -58,14 +58,14 @@ void main() {
     expect(firstLineOf('一行だけ'), '一行だけ');
   });
 
-  testWidgets('帯は紙の下の全幅で、48px の高さがある', (tester) async {
+  testWidgets('帯は紙の下端に重なり、48px の高さがある', (tester) async {
     usePhoneScreen(tester);
     await launch(tester, pages: ['A']);
-    expect(strip(tester).size, const Size(390, 48));
-    expect(
-      strip(tester).top,
-      greaterThanOrEqualTo(tester.getRect(currentField(tester)).bottom),
-    );
+    final paper = tester.getRect(currentField(tester));
+    expect(strip(tester).height, 48);
+    expect(strip(tester).width, closeTo(paper.width - 16, 0.01));
+    expect(paper.expandToInclude(strip(tester)), paper);
+    expect(strip(tester).top, greaterThanOrEqualTo(textArea(tester).bottom));
   });
 
   testWidgets('なぞると紙が持ち上がり、足りなければ元に戻る', (tester) async {
@@ -110,8 +110,9 @@ void main() {
     await launch(tester, pages: ['A']);
     final rect = strip(tester);
     for (final from in [
-      rect.topLeft + const Offset(2, 2),
-      rect.bottomRight - const Offset(2, 2),
+      rect.topCenter + const Offset(0, 2),
+      rect.centerLeft + const Offset(2, 0),
+      rect.centerRight - const Offset(2, 0),
     ]) {
       final gesture = await pull(tester, 90, from: from);
       await gesture.up();

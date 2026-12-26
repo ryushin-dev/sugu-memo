@@ -38,6 +38,14 @@ Finder currentField(WidgetTester tester) {
   );
 }
 
+/// 表示中のページで、本文がスクロールする範囲。操作パネルの手前で終わる。
+Rect textArea(WidgetTester tester) => tester.getRect(
+  find.descendant(
+    of: currentField(tester),
+    matching: find.byType(EditableText),
+  ),
+);
+
 bool isEditing(WidgetTester tester) =>
     tester.widget<TextField>(currentField(tester)).focusNode!.hasFocus;
 
