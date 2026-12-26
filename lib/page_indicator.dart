@@ -10,6 +10,7 @@ class PageIndicator extends StatelessWidget {
     super.key,
     required this.current,
     required this.length,
+    required this.dotsOpacity,
     required this.onTurn,
   });
 
@@ -18,6 +19,9 @@ class PageIndicator extends StatelessWidget {
 
   /// 末尾の空ページを含むページ数。
   final int length;
+
+  /// ドットの濃さ。数字は、位置の帯と並べて出したままにする。
+  final Animation<double> dotsOpacity;
 
   /// 左半分・右半分のタップで、前後のページへ移動する。
   final ValueChanged<int> onTurn;
@@ -52,44 +56,49 @@ class PageIndicator extends StatelessWidget {
               : next?.call(),
           child: SizedBox(
             height: 28,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (total <= maxDots)
-                  for (var i = 0; i < total; i++)
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 260),
-                      curve: Curves.easeOutCubic,
-                      width: i == current ? 14 : 5,
-                      height: 5,
-                      margin: const EdgeInsets.symmetric(horizontal: 3),
-                      decoration: BoxDecoration(
-                        color: i == current
-                            ? colors.primary
-                            : colors.onSurfaceVariant.withValues(alpha: 0.3),
-                        borderRadius: BorderRadius.circular(2.5),
+            child: FadeTransition(
+              opacity: total <= maxDots
+                  ? dotsOpacity
+                  : kAlwaysCompleteAnimation,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (total <= maxDots)
+                    for (var i = 0; i < total; i++)
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 260),
+                        curve: Curves.easeOutCubic,
+                        width: i == current ? 14 : 5,
+                        height: 5,
+                        margin: const EdgeInsets.symmetric(horizontal: 3),
+                        decoration: BoxDecoration(
+                          color: i == current
+                              ? colors.primary
+                              : colors.onSurfaceVariant.withValues(alpha: 0.3),
+                          borderRadius: BorderRadius.circular(2.5),
+                        ),
+                      )
+                  else
+                    Text(
+                      '${current + 1} / $total',
+                      style: TextStyle(
+                        fontSize: 11,
+                        letterSpacing: 0.4,
+                        color: colors.onSurfaceVariant,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
-                    )
-                else
-                  Text(
-                    '${current + 1} / $total',
-                    style: TextStyle(
-                      fontSize: 11,
-                      letterSpacing: 0.4,
-                      color: colors.onSurfaceVariant,
-                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
-                  ),
-                if (!onNewPage && total <= maxDots)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 2),
-                    child: Icon(
-                      Icons.add_rounded,
-                      size: 10,
-                      color: colors.onSurfaceVariant.withValues(alpha: 0.6),
+                  if (!onNewPage && total <= maxDots)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: Icon(
+                        Icons.add_rounded,
+                        size: 10,
+                        color: colors.onSurfaceVariant.withValues(alpha: 0.6),
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

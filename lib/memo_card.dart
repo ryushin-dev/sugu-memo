@@ -23,16 +23,20 @@ class MemoCard extends StatefulWidget {
   const MemoCard({
     super.key,
     required this.memo,
-    required this.showTip,
+    required this.tip,
     required this.onChanged,
+    required this.onScroll,
     this.highlight,
   });
 
   final Memo memo;
 
-  /// 空のページに、新しいページの作り方を添えるか。
-  final bool showTip;
+  /// 空のページで、ヒント文の下に添える案内。
+  final String? tip;
   final VoidCallback onChanged;
+
+  /// 本文が縦にスクロールしたときの通知。
+  final ValueChanged<ScrollNotification> onScroll;
 
   /// 渡されると、その箇所が見える位置まで送り、しばらく印を出す。
   final MatchHighlight? highlight;
@@ -45,7 +49,7 @@ class _MemoCardState extends State<MemoCard>
     with SingleTickerProviderStateMixin {
   double _pulled = 0;
 
-  final _scrollController = ScrollController();
+  ScrollController get _scrollController => widget.memo.scrollController;
   late final _flash = AnimationController(
     vsync: this,
     duration: _flashDuration,
@@ -75,7 +79,6 @@ class _MemoCardState extends State<MemoCard>
   @override
   void dispose() {
     _flash.dispose();
-    _scrollController.dispose();
     super.dispose();
   }
 
@@ -142,6 +145,7 @@ class _MemoCardState extends State<MemoCard>
       case OverscrollNotification(:final dragDetails?):
         _pull(dragDetails.primaryDelta);
     }
+    widget.onScroll(notification);
     // ページ送りの検知に、入力欄の縦スクロールを混ぜない。
     return true;
   }
@@ -215,8 +219,9 @@ class _MemoCardState extends State<MemoCard>
                 ),
               ),
             ),
-            if (widget.showTip)
-              _SwipeTip(
+            if (widget.tip case final tip?)
+              _PageTip(
+                text: tip,
                 memo: widget.memo,
                 hintStyle: style,
                 color: colors.onSurfaceVariant.withValues(alpha: 0.7),
@@ -229,13 +234,15 @@ class _MemoCardState extends State<MemoCard>
 }
 
 /// 書き始めるまでの間、ヒント文のすぐ下に添える小さな案内。
-class _SwipeTip extends StatelessWidget {
-  const _SwipeTip({
+class _PageTip extends StatelessWidget {
+  const _PageTip({
+    required this.text,
     required this.memo,
     required this.hintStyle,
     required this.color,
   });
 
+  final String text;
   final Memo memo;
 
   /// ヒント文の書式。1 行分の高さだけ下げて置くために使う。
@@ -266,7 +273,7 @@ class _SwipeTip extends StatelessWidget {
                 top: _padding.top + hintSize * hintStyle.height! + 8,
               ),
               child: Text(
-                '書いたら、左へスワイプで新しいページ',
+                text,
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(

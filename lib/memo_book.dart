@@ -31,13 +31,29 @@ class Memo {
   final Key key = UniqueKey();
   final TextEditingController controller;
   final FocusNode focusNode = FocusNode();
+  final ScrollController scrollController = ScrollController();
 
   String get text => controller.text;
   bool get isBlank => text.trim().isEmpty;
 
+  /// 本文のうち、上から画面の下端までに入っている割合。1 画面に収まれば 1。
+  double get seenFraction {
+    if (!scrollController.hasClients) return 1;
+    final position = scrollController.position;
+    if (!position.hasContentDimensions || position.maxScrollExtent <= 0) {
+      return 1;
+    }
+    final height = position.maxScrollExtent + position.viewportDimension;
+    return ((position.pixels + position.viewportDimension) / height).clamp(
+      0.0,
+      1.0,
+    );
+  }
+
   void dispose() {
     controller.dispose();
     focusNode.dispose();
+    scrollController.dispose();
   }
 }
 

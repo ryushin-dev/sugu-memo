@@ -130,34 +130,9 @@ void main() {
     expect(find.text('コピーしました'), findsNothing);
   });
 
-  testWidgets('共有できない環境ではコピーで代える', (tester) async {
-    String? copied;
-    final messenger = tester.binding.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
-      if (call.method == 'Clipboard.setData') {
-        copied = (call.arguments as Map)['text'] as String;
-      }
-      return null;
-    });
-    const share = MethodChannel('dev.fluttercommunity.plus/share');
-    messenger.setMockMethodCallHandler(
-      share,
-      (_) async => throw PlatformException(code: 'unavailable'),
-    );
-    addTearDown(() => messenger.setMockMethodCallHandler(share, null));
-
-    await launch(tester, pages: ['A']);
-    await tester.tap(find.byTooltip('共有'));
-    await tester.pump();
-    await tester.pump();
-    expect(copied, 'A');
-    expect(find.text('共有の代わりにコピー'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 2));
-  });
-
-  testWidgets('空のページではコピー・共有・削除を押せない', (tester) async {
+  testWidgets('空のページではコピー・削除を押せない', (tester) async {
     await launch(tester);
-    for (final tooltip in ['コピー', '共有', 'ページを削除']) {
+    for (final tooltip in ['コピー', 'ページを削除']) {
       final button = tester.widget<IconButton>(
         find.ancestor(
           of: find.byTooltip(tooltip),
@@ -194,6 +169,18 @@ void main() {
           expect(toolbar.bottom, lessThanOrEqualTo(size.height - keyboard));
           expect(field.bottom, lessThanOrEqualTo(toolbar.top));
           expect(field.height, greaterThan(40));
+          for (final tooltip in ['コピー', 'ページを削除', '検索', '新しいページ']) {
+            expect(
+              tester.getSize(
+                find.ancestor(
+                  of: find.byTooltip(tooltip),
+                  matching: find.byType(IconButton),
+                ),
+              ),
+              const Size.square(48),
+              reason: tooltip,
+            );
+          }
 
           await tester.tap(find.byTooltip('ページを削除'));
           await tester.pumpAndSettle();

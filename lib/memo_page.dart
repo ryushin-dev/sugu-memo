@@ -1,9 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'match_flash.dart';
@@ -12,6 +12,7 @@ import 'memo_card.dart';
 import 'memo_toolbar.dart';
 import 'page_drag_layer.dart';
 import 'page_indicator.dart';
+import 'position_bar.dart';
 import 'search_page.dart';
 import 'theme.dart';
 
@@ -28,6 +29,9 @@ const _turnDuration = Duration(milliseconds: 380);
 const _savedDuration = Duration(milliseconds: 1200);
 const _noticeDuration = Duration(milliseconds: 1600);
 
+/// 動きが止まってから、現在位置の帯を消し始めるまでの時間。
+const positionBarDuration = Duration(milliseconds: 900);
+
 /// これより低いとき(横向きでキーボードを開いたときなど)は、書く場所を優先して
 /// 広告を隠す。
 const _minHeightForBanner = 280.0;
@@ -42,14 +46,16 @@ class MemoPage extends StatefulWidget {
   State<MemoPage> createState() => _MemoPageState();
 }
 
-class _MemoPageState extends State<MemoPage>
-    with SingleTickerProviderStateMixin {
+class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
   late final MemoBook _book;
   late final PageController _pageController;
   late final AppLifecycleListener _lifecycle;
 
   /// 削除や復元でページが入れ替わったときに、現れる動きをつける。
   late final AnimationController _appear;
+
+  /// 現在位置の帯の濃さ。
+  late final AnimationController _bar;
 
   final _messengerKey = GlobalKey<ScaffoldMessengerState>();
 
@@ -59,6 +65,7 @@ class _MemoPageState extends State<MemoPage>
   Timer? _saveTimer;
   Timer? _savedTimer;
   Timer? _noticeTimer;
+  Timer? _barTimer;
   bool _saved = false;
   String? _notice;
   late bool _showTip;
@@ -90,6 +97,11 @@ class _MemoPageState extends State<MemoPage>
       duration: const Duration(milliseconds: 220),
       value: 1,
     );
+    _bar = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 160),
+      reverseDuration: const Duration(milliseconds: 420),
+    );
     // 待ち時間中にアプリを離れても、最後の入力を失わないようにする。
     _lifecycle = AppLifecycleListener(onInactive: _save, onHide: _save);
     // v1 のデータがあれば、すぐに新しい形式で保存し直す。
@@ -103,8 +115,10 @@ class _MemoPageState extends State<MemoPage>
     _save();
     _savedTimer?.cancel();
     _noticeTimer?.cancel();
+    _barTimer?.cancel();
     _lifecycle.dispose();
     _appear.dispose();
+    _bar.dispose();
     _pageController.dispose();
     _query.dispose();
     _book.dispose();
@@ -154,11 +168,39 @@ class _MemoPageState extends State<MemoPage>
   }
 
   bool _onPageScroll(ScrollNotification notification) {
+    if (_book.pages.length > 1) _updateBar(notification, moved: true);
     if (notification is ScrollEndNotification) {
       // 通知の途中で位置を動かさないよう、処理が終わってから片付ける。
       scheduleMicrotask(_settle);
     }
     return false;
+  }
+
+  void _onMemoScroll(ScrollNotification notification) {
+    // 1 画面に収まるメモでは、動いても位置は変わらない。
+    if (notification.metrics.maxScrollExtent <= 0) return;
+    // 入力に合わせて自動で送られるときは、書くじゃまをしないよう出さない。
+    _updateBar(notification, moved: false);
+  }
+
+  /// 動いている間だけ現在位置の帯を出す。
+  ///
+  /// [moved] が false なら、指やホイールで動かし始めたときだけ出す。
+  void _updateBar(ScrollNotification notification, {required bool moved}) {
+    switch (notification) {
+      case UserScrollNotification(:final direction)
+          when direction != ScrollDirection.idle:
+      case ScrollUpdateNotification() when moved:
+        _barTimer?.cancel();
+        if (!_bar.isForwardOrCompleted) _bar.forward();
+      case ScrollEndNotification():
+        _hideBarLater();
+    }
+  }
+
+  void _hideBarLater() {
+    _barTimer?.cancel();
+    _barTimer = Timer(positionBarDuration, _bar.reverse);
   }
 
   /// ページ送りが止まったときの後始末。
@@ -249,29 +291,13 @@ class _MemoPageState extends State<MemoPage>
     setState(() => _highlight = (memo, MatchHighlight(memo.text, hit.matches)));
   }
 
-  Future<void> _copy({String done = 'コピーしました'}) async {
+  Future<void> _copy() async {
     try {
       await Clipboard.setData(ClipboardData(text: _book.currentMemo.text));
-      _showNotice(done);
+      _showNotice('コピーしました');
     } catch (error) {
       debugPrint('Copy failed: $error');
       _showNotice('コピーできませんでした');
-    }
-  }
-
-  Future<void> _share(Rect? origin) async {
-    try {
-      await SharePlus.instance.share(
-        ShareParams(
-          text: _book.currentMemo.text,
-          sharePositionOrigin: origin,
-          mailToFallbackEnabled: false,
-        ),
-      );
-    } catch (error) {
-      // 共有に対応していないブラウザなど。本文を渡せるようにコピーで代える。
-      debugPrint('Share unavailable: $error');
-      if (mounted) await _copy(done: '共有の代わりにコピー');
     }
   }
 
@@ -318,6 +344,8 @@ class _MemoPageState extends State<MemoPage>
       _highlight = null;
     });
     _syncPosition();
+    // スクロールの途中で紙が外れると、止まった通知が届かない。
+    _hideBarLater();
     if (editing) _book.currentMemo.focusNode.requestFocus();
     if (!MediaQuery.disableAnimationsOf(context)) _appear.forward(from: 0);
     _save();
@@ -341,7 +369,6 @@ class _MemoPageState extends State<MemoPage>
             saved: _saved,
             notice: _notice,
             onCopy: _copy,
-            onShare: _share,
             onDelete: _delete,
             onSearch: _search,
             onNewPage: _newPage,
@@ -367,11 +394,7 @@ class _MemoPageState extends State<MemoPage>
                   // 文字を大きくする設定でも、操作部分が紙の場所を奪わないようにする。
                   MediaQuery.withClampedTextScaling(
                     maxScaleFactor: 1.4,
-                    child: PageIndicator(
-                      current: _book.current,
-                      length: _book.pages.length,
-                      onTurn: _turnTo,
-                    ),
+                    child: _buildPosition(),
                   ),
                   // キーボードを開いている間は、ツールバーをそのすぐ上に置く。
                   if (keyboardOpen) banner,
@@ -388,6 +411,40 @@ class _MemoPageState extends State<MemoPage>
         ),
       ),
     );
+  }
+
+  /// ページ位置の表示。動いている間は、ドットの代わりに細い帯を出す。
+  Widget _buildPosition() {
+    return Stack(
+      alignment: Alignment.topCenter,
+      children: [
+        PageIndicator(
+          current: _book.current,
+          length: _book.pages.length,
+          dotsOpacity: ReverseAnimation(_bar),
+          onTurn: _turnTo,
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 28),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: maxContentWidth - 56),
+            child: PositionBar(
+              pages: _book.pages,
+              current: _book.current,
+              controller: _pageController,
+              opacity: _bar,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// 空のページに添える案内。
+  String? _tipFor(int index) {
+    // 最後のメモの先へめくった紙が、新しいページだと分かるようにする。
+    if (index > 0 && index == _book.pages.length - 1) return '新しいページ';
+    return _showTip ? '書いたら、左へスワイプで新しいページ' : null;
   }
 
   Widget _buildPages() {
@@ -481,8 +538,9 @@ class _MemoPageState extends State<MemoPage>
                   ),
                   child: MemoCard(
                     memo: memo,
-                    showTip: _showTip,
+                    tip: _tipFor(index),
                     onChanged: _onChanged,
+                    onScroll: _onMemoScroll,
                     highlight: switch (_highlight) {
                       (final found, final highlight) when found == memo =>
                         highlight,
