@@ -5,7 +5,8 @@ name: TestFlight
 #
 # 署名の流れ:
 #   1. flutter build ipa --no-codesign で、署名なしの .xcarchive を作る。
-#   2. xcodebuild -exportArchive に App Store Connect API キーを渡し、
+#   2. アーカイブの中身をアドホック署名に置き換える(配布元の署名が残るのを防ぐ)。
+#   3. xcodebuild -exportArchive に App Store Connect API キーを渡し、
 #      自動署名(クラウド管理の配布証明書)で App Store 用の IPA を書き出す。
 # flutter build ipa は API キーを xcodebuild に渡せず、IPA の書き出しに失敗しても
 # 成功扱いで終わるため、書き出しは xcodebuild を直接呼ぶ。
@@ -85,6 +86,20 @@ jobs:
           FLUTTER_XCODE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_TEAM_ID }}
         run: flutter build ipa --release --no-codesign --build-number="$BUILD_NUMBER"
 
+      # Google の広告 SDK などのビルド済みフレームワークに配布元の署名が残っていると、
+      # 書き出しで署名し直されず、アップロードが拒否される(90035)ことがある。
+      # 書き出しの前に、内側から順にアドホック署名へ置き換える。
+      - name: Replace vendor signatures
+        run: |
+          shopt -s nullglob
+          app="$PWD/build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app"
+          for item in "$app"/Frameworks/*.framework "$app"/Frameworks/*.dylib; do
+            info=$(codesign -dvv "$item" 2>&1 || true)
+            echo "$(basename "$item"): $(grep -m1 -E '^(Authority|Signature)=|not signed' <<< "$info" || echo unknown)"
+            codesign --force --sign - --timestamp=none "$item"
+          done
+          codesign --force --sign - --timestamp=none "$app"
+
       - name: Write API key
         env:
           APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
@@ -123,6 +138,8 @@ jobs:
 
       # アップロードするとビルド番号を消費するため、その前に中身を確かめる。
       - name: Verify IPA
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           shopt -s nullglob
           ipas=("$RUNNER_TEMP"/export/*.ipa)
@@ -141,6 +158,19 @@ jobs:
           fi
 
           codesign --verify --deep --strict "$app"
+          # 上の検証は配布元の署名でも通るため、すべて自分のチームの配布用署名かも確かめる。
+          bad=0
+          for item in "$app" "$app"/Frameworks/*.framework "$app"/Frameworks/*.dylib; do
+            info=$(codesign -dvv "$item" 2>&1 || true)
+            if grep -qE '^Authority=(Apple|iPhone) Distribution' <<< "$info" &&
+               grep -qxF "TeamIdentifier=$APPLE_TEAM_ID" <<< "$info"; then
+              echo "OK: $(basename "$item")"
+            else
+              echo "::error::$(basename "$item") が自分のチームの配布用証明書で署名されていません。"
+              bad=1
+            fi
+          done
+          [ "$bad" -eq 0 ] || exit 1
           # TestFlight で配布できる署名には beta-reports-active が付く。
           codesign -d --entitlements - --xml "$app" > "$RUNNER_TEMP/entitlements.plist"
           if ! grep -q 'beta-reports-active' "$RUNNER_TEMP/entitlements.plist"; then
