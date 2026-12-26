@@ -303,6 +303,14 @@ class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
     setState(() => _highlight = (memo, MatchHighlight(memo.text, hit.matches)));
   }
 
+  void _closeKeyboard() {
+    // めくっている途中では、前のページに入力欄のフォーカスが残っていることがある。
+    for (final memo in _book.pages) {
+      if (memo.focusNode.hasFocus) memo.focusNode.unfocus();
+    }
+    _focusOnSettle = false;
+  }
+
   Future<void> _copy() async {
     try {
       await Clipboard.setData(ClipboardData(text: _book.currentMemo.text));
@@ -479,7 +487,12 @@ class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
   }
 
   /// ページ位置の表示。動いている間は、ドットの代わりに細い帯を出す。
+  ///
+  /// キーボードが開いている間は、右端に閉じるボタンを重ねる。ツールバーの列に
+  /// 足すと文字数の場所がなくなるので、空いているこちらに置く。
   Widget _buildPosition() {
+    // Scaffold の中ではキーボードの分が差し引かれるため、外側の context で見る。
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Stack(
       alignment: Alignment.topCenter,
       children: [
@@ -490,7 +503,7 @@ class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
           onTurn: _turnTo,
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+          padding: EdgeInsets.fromLTRB(20, 10, keyboardOpen ? 56 : 20, 0),
           child: PositionBar(
             pages: _book.pages,
             current: _book.current,
@@ -498,6 +511,15 @@ class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
             opacity: _bar,
           ),
         ),
+        if (keyboardOpen)
+          Positioned(
+            right: toolbarInsetOf(context),
+            child: IconButton(
+              tooltip: 'キーボードを閉じる',
+              onPressed: _closeKeyboard,
+              icon: const Icon(Icons.keyboard_hide_outlined),
+            ),
+          ),
       ],
     );
   }

@@ -99,6 +99,81 @@ void main() {
     }
   }, variant: mobile);
 
+  group('キーボードを閉じるボタン', () {
+    final button = find.widgetWithIcon(
+      IconButton,
+      Icons.keyboard_hide_outlined,
+    );
+
+    testWidgets('キーボードを開いている間だけ出て、ほかの配置を動かさない', (tester) async {
+      usePhoneScreen(tester);
+      await launch(tester, pages: ['A', 'B']);
+      expect(button, findsNothing);
+
+      /// パネルの左上を基準にした、各部品の位置。
+      List<Rect> layout() => [
+        for (final finder in [
+          find.byType(MemoPanel),
+          for (final tooltip in ['コピー', 'ページを削除', '検索', '新しいページ'])
+            find.byTooltip(tooltip),
+          find.text('1文字'),
+        ])
+          tester.getRect(finder).shift(-panel(tester).topLeft),
+      ];
+      final closed = layout();
+
+      tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+      await tester.pumpAndSettle();
+      expect(button, findsOneWidget);
+      expect(layout(), closed);
+
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await tester.pumpAndSettle();
+      expect(button, findsNothing);
+      expect(layout(), closed);
+    }, variant: mobile);
+
+    for (final width in [320.0, 390.0]) {
+      testWidgets('幅 $width で、48px の範囲に触れると閉じる', (tester) async {
+        usePhoneScreen(tester);
+        tester.view.physicalSize = Size(width, 844);
+        tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+        await launch(tester, pages: ['A', 'B']);
+        expect(isEditing(tester), isTrue);
+        expect(tester.testTextInput.isVisible, isTrue);
+
+        final rect = tester.getRect(button);
+        expect(rect.size, const Size.square(48));
+        expect(panel(tester).expandToInclude(rect), panel(tester));
+        expect(
+          rect.overlaps(tester.getRect(find.byTooltip('新しいページ'))),
+          isFalse,
+        );
+
+        // 端のほうに触れても、後ろのページ送りにはならない。
+        await tester.tapAt(rect.topLeft + const Offset(3, 3));
+        await tester.pumpAndSettle();
+        expect(isEditing(tester), isFalse);
+        expect(tester.testTextInput.isVisible, isFalse);
+        expect(currentText(tester), 'A');
+      }, variant: mobile);
+    }
+
+    testWidgets('ボタンの上からでも、横になぞればめくれる', (tester) async {
+      usePhoneScreen(tester);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+      await launch(tester, pages: ['A', 'B']);
+      await tester.timedDragFrom(
+        tester.getCenter(button),
+        const Offset(-240, 0),
+        const Duration(milliseconds: 250),
+      );
+      await tester.pumpAndSettle();
+      expect(currentText(tester), 'B');
+      expect(isEditing(tester), isTrue);
+    }, variant: mobile);
+  });
+
   testWidgets('パネルに触れても、後ろの本文には届かない', (tester) async {
     usePhoneScreen(tester);
     await launch(tester, pages: [long]);

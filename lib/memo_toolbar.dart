@@ -1,6 +1,12 @@
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:material_ui/material_ui.dart';
 
+/// ツールバーの左右の余白。
+///
+/// 幅の狭いスマートフォンでは、文字数やお知らせの場所を残すために詰める。
+double toolbarInsetOf(BuildContext context) =>
+    MediaQuery.sizeOf(context).width < 380 ? 0 : 4;
+
 /// ページの操作と、文字数・保存状態をまとめたツールバー。
 class MemoToolbar extends StatelessWidget {
   const MemoToolbar({
@@ -30,10 +36,8 @@ class MemoToolbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 幅の狭いスマートフォンでは、文字数やお知らせの場所を残すために余白を詰める。
-    final narrow = MediaQuery.sizeOf(context).width < 380;
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: narrow ? 0 : 4),
+      padding: EdgeInsets.symmetric(horizontal: toolbarInsetOf(context)),
       child: ListenableBuilder(
         listenable: controller,
         builder: (context, _) {
