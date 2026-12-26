@@ -21,11 +21,29 @@
 - ライト / ダークは端末の設定に合わせて切り替わります。
 - v1(1 画面だけの版)のメモは、初回起動時に 1 ページ目へ引き継がれます。
 
+## ブランチの流れ
+
+ふだんの開発は `develop` で行い、配布するときに `main` へマージします。**`main` へのマージ = TestFlight への配布**です。
+
+```text
+develop(開発・確認) ──マージ──> main(TestFlight へ配布)
+```
+
+| ワークフロー | `develop` に push | `main` に push | 手動実行 |
+| --- | --- | --- | --- |
+| Web プレビュー(`pages.yml`) | ○ | ○ | ○ |
+| iOS ビルド確認(`ios-build.yml`) | ○ | ○ | − |
+| TestFlight(`testflight.yml`) | **動かない** | ○ | ○ |
+
+- Web プレビューの公開先は 1 つだけです。`develop` と `main` のうち、最後に公開した方の内容になります。
+- GitHub Pages に公開できるブランチは、リポジトリの Settings → Environments → `github-pages` でも制限されています。`develop` と `main` の両方を許可しておく必要があります。
+- `main` にマージする前に、下の「TestFlight 手順」の準備を済ませてください。Secrets が未登録だと、TestFlight のワークフローは失敗します。
+
 ## Web プレビュー
 
 <https://ryushin-dev.github.io/sugu-memo/>
 
-iPhone などのブラウザで画面と操作感を確認するためのものです。`main` への push で `.github/workflows/pages.yml` が動き、GitHub Pages に公開されます。
+iPhone などのブラウザで画面と操作感を確認するためのものです。`develop` か `main` への push で `.github/workflows/pages.yml` が動き、GitHub Pages に公開されます。
 
 Web プレビューに実際の広告は表示されません。画面下部には、広告と同じ高さ(50px)のプレースホルダーだけを表示します。メモは開いたブラウザ内に保存され、アプリ版とは共有されません。また、次の点がアプリ版と異なります。
 
@@ -91,11 +109,11 @@ flutter test tool/generate_icons.dart
 
 ## GitHub Actions による iOS ビルド
 
-`main` への push で `.github/workflows/ios-build.yml` が動き、macOS 上で `flutter analyze` と `flutter build ios --no-codesign` を実行します。署名なしのビルド確認用です。TestFlight への配布は、次の「TestFlight 手順」で行います。
+`develop` か `main` への push で `.github/workflows/ios-build.yml` が動き、macOS 上で `flutter analyze` と `flutter build ios --no-codesign` を実行します。署名なしのビルド確認用です。TestFlight への配布は、次の「TestFlight 手順」で行います。
 
 ## TestFlight 手順
 
-`.github/workflows/testflight.yml` を手動で実行すると、解析・テスト・ビルド・署名・TestFlight へのアップロードまでをまとめて行います。push では動きません。
+`.github/workflows/testflight.yml` は、`main` への push(`develop` からのマージ)で動き、解析・テスト・ビルド・署名・TestFlight へのアップロードまでをまとめて行います。手動でも実行できます。`develop` への push では動きません。
 
 ### 1. Apple 側の準備(初回のみ)
 
@@ -130,7 +148,7 @@ base64 -i AuthKey_XXXXXXXXXX.p8 | pbcopy   # macOS
 
 ### 3. 実行
 
-GitHub の Actions → **TestFlight** → **Run workflow** で `main` を選んで実行します。ビルド番号は通常、空欄のままで構いません。
+`develop` を `main` にマージすると自動で動きます。手動で動かすときは、GitHub の Actions → **TestFlight** → **Run workflow** で `main` を選んで実行します。ビルド番号は通常、空欄のままで構いません。
 
 ### ビルド番号の決まり
 

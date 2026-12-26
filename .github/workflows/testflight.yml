@@ -1,6 +1,7 @@
 name: TestFlight
 
-# 手動実行専用。必要な Secrets と手順は README の「TestFlight 手順」を参照。
+# main への push(develop からのマージ)と、手動で動く。develop では動かさない。
+# 必要な Secrets と手順は README の「TestFlight 手順」を参照。
 #
 # 署名の流れ:
 #   1. flutter build ipa --no-codesign で、署名なしの .xcarchive を作る。
@@ -11,6 +12,8 @@ name: TestFlight
 # アーカイブ時に署名しないのは、開発用証明書の発行と端末登録を不要にするため。
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       build_number:
