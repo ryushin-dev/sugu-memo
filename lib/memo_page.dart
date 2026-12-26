@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'app_settings.dart';
 import 'match_flash.dart';
 import 'memo_book.dart';
 import 'memo_card.dart';
@@ -15,6 +17,7 @@ import 'page_drag_layer.dart';
 import 'page_indicator.dart';
 import 'position_bar.dart';
 import 'search_page.dart';
+import 'settings_sheet.dart';
 import 'swipe_delete.dart';
 import 'theme.dart';
 
@@ -39,15 +42,25 @@ const positionBarDuration = Duration(milliseconds: 900);
 const _minHeightForBanner = 280.0;
 
 /// 画面の幅に対する 1 ページの幅。隣のページの端を少し見せて、めくれることを伝える。
-const _pageFraction = 0.93;
+///
+/// 紙の左右の余白は、この残りの半分と [_cardMargin] を合わせて 10px 前後になる。
+const _pageFraction = 0.964;
 
 /// 1 ページの中での、紙のまわりの余白。
-const _cardMargin = EdgeInsets.fromLTRB(5, 12, 5, 10);
+///
+/// 上はステータスバーのすぐ下に寄せる。
+const _cardMargin = EdgeInsets.fromLTRB(3, 4, 3, 8);
 
 class MemoPage extends StatefulWidget {
-  const MemoPage({super.key, required this.prefs, required this.banner});
+  const MemoPage({
+    super.key,
+    required this.prefs,
+    required this.settings,
+    required this.banner,
+  });
 
   final SharedPreferences prefs;
+  final AppSettings settings;
   final Widget banner;
 
   @override
@@ -361,9 +374,9 @@ class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
         persist: false,
         // 操作パネルを覆わないよう、その上に出す。
         margin: EdgeInsets.fromLTRB(
-          28,
+          20,
           0,
-          28,
+          20,
           _cardMargin.bottom + panelInsetOf(context) + panelHeight + 8,
         ),
         action: SnackBarAction(label: '元に戻す', onPressed: _undoDelete),
@@ -482,8 +495,8 @@ class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
 
   /// ページ位置の表示。動いている間は、ドットの代わりに細い帯を出す。
   ///
-  /// キーボードが開いている間は、右端に閉じるボタンを重ねる。ツールバーの列に
-  /// 足すと文字数の場所がなくなるので、空いているこちらに置く。
+  /// 左端に設定、キーボードが開いている間は右端に閉じるボタンを重ねる。ツールバーの
+  /// 列に足すと文字数の場所がなくなるので、空いているこちらに置く。
   Widget _buildPosition() {
     // Scaffold の中ではキーボードの分が差し引かれるため、外側の context で見る。
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
@@ -497,12 +510,21 @@ class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
           onTurn: _turnTo,
         ),
         Padding(
-          padding: EdgeInsets.fromLTRB(20, 10, keyboardOpen ? 56 : 20, 0),
+          // 両端のボタンを避ける。片方しかないときも、中央からずらさない。
+          padding: const EdgeInsets.fromLTRB(56, 10, 56, 0),
           child: PositionBar(
             pages: _book.pages,
             current: _book.current,
             controller: _pageController,
             opacity: _bar,
+          ),
+        ),
+        Positioned(
+          left: toolbarInsetOf(context),
+          child: IconButton(
+            tooltip: '設定',
+            onPressed: () => showSettingsSheet(context, widget.settings),
+            icon: const Icon(CupertinoIcons.gear_alt),
           ),
         ),
         if (keyboardOpen)
@@ -540,7 +562,7 @@ class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
             Positioned(
               left: 0,
               right: 0,
-              bottom: 10,
+              bottom: 8,
               child: MediaQuery.withClampedTextScaling(
                 maxScaleFactor: 1.4,
                 child: SwipeDeleteHint(distance: _pulled),
@@ -627,12 +649,13 @@ class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: maxContentWidth),
-          child: Padding(
-            padding: _cardMargin,
-            // 端に見えている隣のページは、触れるとめくれる。
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: isCurrent ? null : () => _turnTo(index),
+          // 端に見えている隣のページは、触れるとめくれる。見えている幅は細いので、
+          // 紙のまわりの余白でも受け取る。
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: isCurrent ? null : () => _turnTo(index),
+            child: Padding(
+              padding: _cardMargin,
               child: IgnorePointer(
                 ignoring: !isCurrent,
                 child: AnimatedBuilder(

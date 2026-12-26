@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'app_settings.dart';
+
 /// 広い画面でも読みやすい行の長さに収める。
 const maxContentWidth = 720.0;
 
@@ -40,7 +42,7 @@ BoxDecoration paperDecoration(ColorScheme colors, double radius) {
 
 /// 紙のメモ帳をイメージした配色。
 ///
-/// 差し色は琥珀色の `primary` だけにし、カーソルや現在位置など小さな部分に使う
+/// 差し色は、設定で選んだ [accent] の `primary` だけにし、カーソルや現在位置など小さな部分に使う
 /// (削除の確認だけは `error` の赤)。
 /// ほかはすべて温かみのある無彩色に寄せる。
 ///
@@ -49,7 +51,7 @@ BoxDecoration paperDecoration(ColorScheme colors, double radius) {
 /// - `web/index.html`、`web/manifest.json`
 /// - `ios/Runner/Assets.xcassets/LaunchBackground.colorset`
 /// - `android/app/src/main/res/values/colors.xml`、`values-night/colors.xml`
-ThemeData memoTheme(Brightness brightness) {
+ThemeData memoTheme(Brightness brightness, AccentColor accent) {
   final dark = brightness == Brightness.dark;
   Color pick(int light, int darkValue) => Color(dark ? darkValue : light);
 
@@ -57,10 +59,10 @@ ThemeData memoTheme(Brightness brightness) {
   final muted = pick(0xFF746B5F, 0xFFA0968A);
   final colors =
       ColorScheme.fromSeed(
-        seedColor: const Color(0xFFD28A1E),
+        seedColor: accent.light,
         brightness: brightness,
       ).copyWith(
-        primary: pick(0xFFCB8419, 0xFFE2A548),
+        primary: accent.of(brightness),
         surface: pick(0xFFF4F0E9, 0xFF191613),
         surfaceContainerLowest: pick(0xFFFFFDF9, 0xFF27211B),
         surfaceContainerHighest: pick(0xFFEDE8DF, 0xFF1F1B17),
@@ -69,7 +71,7 @@ ThemeData memoTheme(Brightness brightness) {
         outlineVariant: pick(0xFFE6DFD4, 0xFF383229),
         inverseSurface: pick(0xFF38332C, 0xFF3A342C),
         onInverseSurface: const Color(0xFFF4EEE4),
-        inversePrimary: const Color(0xFFEDB45C),
+        inversePrimary: accent.inverse,
         // 削除の確認にだけ使う、くすませた赤。
         error: pick(0xFFB3402E, 0xFFE88F7C),
       );
