@@ -91,4 +91,57 @@ flutter test tool/generate_icons.dart
 
 ## GitHub Actions による iOS ビルド
 
-`main` への push で `.github/workflows/ios-build.yml` が動き、macOS 上で `flutter analyze` と `flutter build ios --no-codesign` を実行します。署名なしのビルド確認用のため、実機への配布や App Store への提出には別途署名設定が必要です。
+`main` への push で `.github/workflows/ios-build.yml` が動き、macOS 上で `flutter analyze` と `flutter build ios --no-codesign` を実行します。署名なしのビルド確認用です。TestFlight への配布は、次の「TestFlight 手順」で行います。
+
+## TestFlight 手順
+
+`.github/workflows/testflight.yml` を手動で実行すると、解析・テスト・ビルド・署名・TestFlight へのアップロードまでをまとめて行います。push では動きません。
+
+### 1. Apple 側の準備(初回のみ)
+
+1. Apple Developer Program に登録し、[Certificates, Identifiers & Profiles](https://developer.apple.com/account/resources/identifiers/list) で App ID `com.ryushin.suguMemo`(Explicit)を登録する。
+2. [App Store Connect](https://appstoreconnect.apple.com/) の「アプリ」で、このバンドル ID を使う iOS アプリを新規作成する。
+3. App Store Connect の「ユーザとアクセス」→「統合」→「App Store Connect API」で、**チームキー**を **Admin** ロールで作成し、`.p8` ファイルをダウンロードする(ダウンロードできるのは 1 回だけ)。Admin にするのは、クラウド管理の配布証明書で自動署名するためです。
+
+未同意の契約があると署名やアップロードに失敗します。App Store Connect に案内が出ていれば、先に同意してください。
+
+### 2. Secrets の登録(初回のみ)
+
+GitHub の Settings → Secrets and variables → Actions に、次の 4 つを登録します。1 つでも欠けていると、最初のステップで不足分を表示して止まります。
+
+| Secret 名 | 内容 |
+| --- | --- |
+| `APP_STORE_CONNECT_API_KEY_ID` | API キーのキー ID |
+| `APP_STORE_CONNECT_API_ISSUER_ID` | API キー画面に表示される Issuer ID |
+| `APP_STORE_CONNECT_API_KEY_BASE64` | `.p8` ファイル全体を Base64 にした文字列 |
+| `APPLE_TEAM_ID` | Apple Developer の Membership details にあるチーム ID |
+
+Base64 の文字列は、次のコマンドでクリップボードに入ります。
+
+```sh
+base64 -i AuthKey_XXXXXXXXXX.p8 | pbcopy   # macOS
+```
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\path\to\AuthKey_XXXXXXXXXX.p8")) | Set-Clipboard   # Windows
+```
+
+`.p8` ファイルや値は、リポジトリにコミットしないでください。チーム ID もプロジェクトには書かず、ビルド時に `DEVELOPMENT_TEAM` と書き出し設定の `teamID` として渡します。
+
+### 3. 実行
+
+GitHub の Actions → **TestFlight** → **Run workflow** で `main` を選んで実行します。ビルド番号は通常、空欄のままで構いません。
+
+### ビルド番号の決まり
+
+- 空欄なら、このワークフローの実行番号(`github.run_number`)を使います。実行のたびに 1 ずつ増えます。
+- `pubspec.yaml` の `version` のうち、使うのは `+` より前(例: `2.1.0`)だけです。`+` 以降のビルド番号は `--build-number` で上書きされます。
+- 同じバージョンでは、アップロード済みの番号より大きくする必要があります。大きい番号を手入力した場合、実行番号がそれを超えるまでは以後も手入力するか、`pubspec.yaml` のバージョンを上げてください。
+- 「Re-run jobs」では実行番号が変わりません。アップロード後にやり直すときは、Run workflow で新しく実行してください。
+
+### テスターへの配布
+
+- アップロード後、Apple 側の処理が終わると App Store Connect の「TestFlight」にビルドが表示されます。
+- 「輸出コンプライアンス」の質問が出たら回答してください。回答するまで配布できません。
+- 内部テスターは、App Store Connect のユーザーとして追加した人(最大 100 人)です。内部テスト用のグループを作ってテスターを追加すれば、ベータ版の審査なしで配布できます。
+- 外部テスターへの配布には、ベータ版の審査が必要です。

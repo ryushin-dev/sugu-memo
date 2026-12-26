@@ -1,0 +1,171 @@
+name: TestFlight
+
+# 手動実行専用。必要な Secrets と手順は README の「TestFlight 手順」を参照。
+#
+# 署名の流れ:
+#   1. flutter build ipa --no-codesign で、署名なしの .xcarchive を作る。
+#   2. xcodebuild -exportArchive に App Store Connect API キーを渡し、
+#      自動署名(クラウド管理の配布証明書)で App Store 用の IPA を書き出す。
+# flutter build ipa は API キーを xcodebuild に渡せず、IPA の書き出しに失敗しても
+# 成功扱いで終わるため、書き出しは xcodebuild を直接呼ぶ。
+# アーカイブ時に署名しないのは、開発用証明書の発行と端末登録を不要にするため。
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_number:
+        description: "ビルド番号(空欄なら実行番号 run_number)。同じバージョンでアップロード済みの番号より大きい整数"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  testflight:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      BUNDLE_ID: com.ryushin.suguMemo
+    steps:
+      - name: Check secrets
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          missing=0
+          for name in APP_STORE_CONNECT_API_KEY_ID APP_STORE_CONNECT_API_ISSUER_ID \
+                      APP_STORE_CONNECT_API_KEY_BASE64 APPLE_TEAM_ID; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Secret $name が未設定です。README の「TestFlight 手順」を参照してください。"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      # pubspec.yaml の「+」以降のビルド番号は使わず、--build-number で上書きする。
+      - name: Decide build number
+        env:
+          INPUT_BUILD_NUMBER: ${{ inputs.build_number }}
+        run: |
+          number="${INPUT_BUILD_NUMBER:-$GITHUB_RUN_NUMBER}"
+          if ! [[ "$number" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::build_number は 1 以上の整数で指定してください。"
+            exit 1
+          fi
+          echo "BUILD_NUMBER=$number" >> "$GITHUB_ENV"
+          echo "Build number: $number" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+      # FLUTTER_XCODE_ で始まる環境変数は、Flutter が xcodebuild のビルド設定として渡す。
+      # これにより、チーム ID をプロジェクトファイルに書かずに DEVELOPMENT_TEAM を指定できる。
+      - name: Build archive (unsigned)
+        env:
+          FLUTTER_XCODE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: flutter build ipa --release --no-codesign --build-number="$BUILD_NUMBER"
+
+      - name: Write API key
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
+        run: |
+          umask 077
+          mkdir -p "$RUNNER_TEMP/private_keys"
+          # altool が探すファイル名は AuthKey_<キー ID>.p8 に決まっている。
+          key_path="$RUNNER_TEMP/private_keys/AuthKey_${APP_STORE_CONNECT_API_KEY_ID}.p8"
+          if ! printf '%s' "$APP_STORE_CONNECT_API_KEY_BASE64" | base64 --decode > "$key_path" ||
+             ! grep -q -- '-----BEGIN PRIVATE KEY-----' "$key_path"; then
+            echo "::error::APP_STORE_CONNECT_API_KEY_BASE64 を .p8 ファイルとして復元できません。"
+            exit 1
+          fi
+          chmod 600 "$key_path"
+
+      - name: Export signed IPA
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          # 署名なしのアーカイブにはチーム情報がないため、一時コピーに teamID を足す。
+          options="$RUNNER_TEMP/ExportOptions.plist"
+          cp ios/ExportOptions.plist "$options"
+          /usr/libexec/PlistBuddy -c "Add :teamID string $APPLE_TEAM_ID" "$options"
+
+          xcrun xcodebuild -exportArchive \
+            -archivePath "$PWD/build/ios/archive/Runner.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$options" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/private_keys/AuthKey_${APP_STORE_CONNECT_API_KEY_ID}.p8" \
+            -authenticationKeyID "$APP_STORE_CONNECT_API_KEY_ID" \
+            -authenticationKeyIssuerID "$APP_STORE_CONNECT_API_ISSUER_ID"
+
+      # アップロードするとビルド番号を消費するため、その前に中身を確かめる。
+      - name: Verify IPA
+        run: |
+          shopt -s nullglob
+          ipas=("$RUNNER_TEMP"/export/*.ipa)
+          if [ "${#ipas[@]}" -ne 1 ]; then
+            echo "::error::IPA が 1 つだけ書き出されるはずが、${#ipas[@]} 個でした。"
+            exit 1
+          fi
+          unzip -q "${ipas[0]}" -d "$RUNNER_TEMP/ipa"
+          app="$RUNNER_TEMP/ipa/Payload/Runner.app"
+
+          bundle_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
+          number=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Info.plist")
+          if [ "$bundle_id" != "$BUNDLE_ID" ] || [ "$number" != "$BUILD_NUMBER" ]; then
+            echo "::error::IPA の内容が想定と違います: $bundle_id ($number)"
+            exit 1
+          fi
+
+          codesign --verify --deep --strict "$app"
+          # TestFlight で配布できる署名には beta-reports-active が付く。
+          codesign -d --entitlements - --xml "$app" > "$RUNNER_TEMP/entitlements.plist"
+          if ! grep -q 'beta-reports-active' "$RUNNER_TEMP/entitlements.plist"; then
+            echo "::error::TestFlight 用の権限(beta-reports-active)が署名に含まれていません。"
+            exit 1
+          fi
+          echo "IPA_PATH=${ipas[0]}" >> "$GITHUB_ENV"
+
+      - name: Upload to TestFlight
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+          API_PRIVATE_KEYS_DIR: ${{ runner.temp }}/private_keys
+        run: |
+          if ! xcrun --find altool > /dev/null; then
+            echo "::error::この Xcode には altool がありません。アップロード方法の見直しが必要です。"
+            exit 1
+          fi
+          log="$RUNNER_TEMP/altool.log"
+          xcrun altool --upload-app --type ios -f "$IPA_PATH" \
+            --apiKey "$APP_STORE_CONNECT_API_KEY_ID" \
+            --apiIssuer "$APP_STORE_CONNECT_API_ISSUER_ID" 2>&1 | tee "$log"
+          # 失敗しても終了コード 0 を返す場合に備え、出力も確かめる。
+          if grep -q 'UPLOAD FAILED' "$log"; then
+            echo "::error::アップロードに失敗しました。上のログを確認してください。"
+            exit 1
+          fi
+
+      - name: Remove API key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/private_keys"
