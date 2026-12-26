@@ -1,6 +1,6 @@
 {
-    "name": "すぐメモ",
-    "short_name": "すぐメモ",
+    "name": "ぱらぱらメモ",
+    "short_name": "ぱらぱらメモ",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#F4F0E9",
