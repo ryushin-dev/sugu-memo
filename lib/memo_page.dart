@@ -14,6 +14,7 @@ import 'page_drag_layer.dart';
 import 'page_indicator.dart';
 import 'position_bar.dart';
 import 'search_page.dart';
+import 'swipe_delete.dart';
 import 'theme.dart';
 
 /// 入力が止まってから保存するまでの待ち時間。
@@ -56,6 +57,9 @@ class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
 
   /// 現在位置の帯の濃さ。
   late final AnimationController _bar;
+
+  /// 紙の下の帯を上へなぞった距離。紙はこれに合わせて持ち上がる。
+  late final AnimationController _pulled;
 
   final _messengerKey = GlobalKey<ScaffoldMessengerState>();
 
@@ -102,6 +106,7 @@ class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
       duration: const Duration(milliseconds: 160),
       reverseDuration: const Duration(milliseconds: 420),
     );
+    _pulled = AnimationController.unbounded(vsync: this);
     // 待ち時間中にアプリを離れても、最後の入力を失わないようにする。
     _lifecycle = AppLifecycleListener(onInactive: _save, onHide: _save);
     // v1 のデータがあれば、すぐに新しい形式で保存し直す。
@@ -119,6 +124,7 @@ class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
     _lifecycle.dispose();
     _appear.dispose();
     _bar.dispose();
+    _pulled.dispose();
     _pageController.dispose();
     _query.dispose();
     _book.dispose();
@@ -308,8 +314,33 @@ class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
     _noticeTimer = Timer(_noticeDuration, () => setState(() => _notice = null));
   }
 
-  void _delete() {
-    _replacePages(_book.deleteCurrent);
+  /// 帯をなぞって削除できるのは、めくり終わっているときだけ。
+  ///
+  /// 末尾の空ページは、新しいページとしていつも残しておく。
+  bool _canSwipeDelete() =>
+      _pageController.hasClients &&
+      !_pageController.position.isScrollingNotifier.value &&
+      _book.current < _book.pages.length - 1;
+
+  Future<void> _swipeDelete() async {
+    final memo = _book.currentMemo;
+    if (memo.isBlank) {
+      _replacePages(_book.removeBlankCurrent);
+      return;
+    }
+    // 確認を出すとキーボードが閉じるので、書いている途中だったかを先に見ておく。
+    final editing = _editing;
+    final confirmed = await confirmDelete(context, memo.text);
+    if (!mounted) return;
+    if (confirmed && identical(memo, _book.currentMemo)) {
+      _delete(editing: editing);
+    } else {
+      snapBack(_pulled);
+    }
+  }
+
+  void _delete({bool? editing}) {
+    _replacePages(_book.deleteCurrent, editing: editing);
     if (_book.deletedCount == 0) return;
 
     final count = _book.deletedCount;
@@ -337,8 +368,10 @@ class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
   }
 
   /// 開いているページが入れ替わる変更を行い、表示と保存に反映する。
-  void _replacePages(VoidCallback change) {
-    final editing = _editing;
+  void _replacePages(VoidCallback change, {bool? editing}) {
+    editing ??= _editing;
+    // 持ち上げた紙はもうないので、次の紙は元の位置に出す。
+    _pulled.value = 0;
     setState(() {
       change();
       _highlight = null;
@@ -394,7 +427,12 @@ class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
                   // 文字を大きくする設定でも、操作部分が紙の場所を奪わないようにする。
                   MediaQuery.withClampedTextScaling(
                     maxScaleFactor: 1.4,
-                    child: _buildPosition(),
+                    child: SwipeDeleteStrip(
+                      distance: _pulled,
+                      canStart: _canSwipeDelete,
+                      onDelete: _swipeDelete,
+                      child: _buildPosition(),
+                    ),
                   ),
                   // キーボードを開いている間は、ツールバーをそのすぐ上に置く。
                   if (keyboardOpen) banner,
@@ -425,7 +463,7 @@ class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
           onTurn: _turnTo,
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 28),
+          padding: const EdgeInsets.fromLTRB(28, 10, 28, 0),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: maxContentWidth - 56),
             child: PositionBar(
@@ -455,24 +493,41 @@ class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
         backgroundColor: Colors.transparent,
         resizeToAvoidBottomInset: false,
         primary: false,
-        body: NotificationListener<ScrollNotification>(
-          onNotification: _onPageScroll,
-          child: PageDragLayer(
-            controller: _pageController,
-            onWheelTurn: _turnBy,
-            child: PageView.builder(
-              // 紙の影が下端で切れないようにする。
-              clipBehavior: Clip.none,
-              controller: _pageController,
-              onPageChanged: _onPageChanged,
-              itemCount: _book.pages.length,
-              findChildIndexCallback: (key) {
-                final index = _book.pages.indexWhere((memo) => memo.key == key);
-                return index < 0 ? null : index;
-              },
-              itemBuilder: _buildPage,
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            // 紙の裏に置き、持ち上げた分だけ見えるようにする。
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 4,
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.4,
+                child: SwipeDeleteHint(distance: _pulled),
+              ),
             ),
-          ),
+            NotificationListener<ScrollNotification>(
+              onNotification: _onPageScroll,
+              child: PageDragLayer(
+                controller: _pageController,
+                onWheelTurn: _turnBy,
+                child: PageView.builder(
+                  // 紙の影が下端で切れないようにする。
+                  clipBehavior: Clip.none,
+                  controller: _pageController,
+                  onPageChanged: _onPageChanged,
+                  itemCount: _book.pages.length,
+                  findChildIndexCallback: (key) {
+                    final index = _book.pages.indexWhere(
+                      (memo) => memo.key == key,
+                    );
+                    return index < 0 ? null : index;
+                  },
+                  itemBuilder: _buildPage,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -495,7 +550,7 @@ class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
 
     return AnimatedBuilder(
       key: memo.key,
-      animation: Listenable.merge([_pageController, _appear]),
+      animation: Listenable.merge([_pageController, _appear, _pulled]),
       builder: (context, child) {
         // 離れたページほど、わずかに小さく薄くする。
         final distance = _distanceTo(index);
@@ -512,7 +567,13 @@ class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
               < 0 => Alignment.centerRight,
               _ => Alignment.center,
             },
-            child: child,
+            child: Transform.translate(
+              offset: Offset(
+                0,
+                index == _book.current ? -liftFor(_pulled.value) : 0,
+              ),
+              child: child,
+            ),
           ),
         );
       },
@@ -520,7 +581,7 @@ class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: maxContentWidth),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(5, 12, 5, 10),
+            padding: const EdgeInsets.fromLTRB(5, 12, 5, 0),
             // 端に見えている隣のページは、触れるとめくれる。
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,

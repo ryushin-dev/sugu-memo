@@ -3,6 +3,9 @@ import 'package:material_ui/material_ui.dart';
 /// ドットで表せるページ数の上限。超えたら「3 / 12」形式にする。
 const maxDots = 8;
 
+/// 紙の下端からツールバーまでの帯の高さ。帯のどこからでも、上へなぞれる。
+const indicatorHeight = 48.0;
+
 /// 現在のページ位置。ドットのときは、まだ開いていない末尾の
 /// 「新しいページ」を小さな＋で示す。
 class PageIndicator extends StatelessWidget {
@@ -55,7 +58,7 @@ class PageIndicator extends StatelessWidget {
               ? previous?.call()
               : next?.call(),
           child: SizedBox(
-            height: 28,
+            height: indicatorHeight,
             child: FadeTransition(
               opacity: total <= maxDots
                   ? dotsOpacity

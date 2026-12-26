@@ -40,7 +40,8 @@ BoxDecoration paperDecoration(ColorScheme colors, double radius) {
 
 /// 紙のメモ帳をイメージした配色。
 ///
-/// 差し色は琥珀色の `primary` だけにし、カーソルや現在位置など小さな部分に使う。
+/// 差し色は琥珀色の `primary` だけにし、カーソルや現在位置など小さな部分に使う
+/// (削除の確認だけは `error` の赤)。
 /// ほかはすべて温かみのある無彩色に寄せる。
 ///
 /// 背景(台紙)は `surface`、メモ面(紙)は `surfaceContainerLowest` を使う。
@@ -69,6 +70,8 @@ ThemeData memoTheme(Brightness brightness) {
         inverseSurface: pick(0xFF38332C, 0xFF3A342C),
         onInverseSurface: const Color(0xFFF4EEE4),
         inversePrimary: const Color(0xFFEDB45C),
+        // 削除の確認にだけ使う、くすませた赤。
+        error: pick(0xFFB3402E, 0xFFE88F7C),
       );
 
   return ThemeData(
@@ -104,7 +107,7 @@ ThemeData memoTheme(Brightness brightness) {
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       elevation: 0,
-      insetPadding: const EdgeInsets.fromLTRB(28, 0, 28, 20),
+      insetPadding: const EdgeInsets.fromLTRB(28, 0, 28, 10),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       contentTextStyle: TextStyle(fontSize: 14, color: colors.onInverseSurface),
     ),

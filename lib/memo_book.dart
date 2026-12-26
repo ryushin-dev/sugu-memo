@@ -172,10 +172,26 @@ class MemoBook {
   bool deleteCurrent() {
     if (currentMemo.isBlank) return false;
     _deleted.add((index: _current, memo: pages.removeAt(_current)));
+    _openNeighbor();
+    return true;
+  }
+
+  /// 開いている空のページを片付ける。末尾の空ページなら何もせず false を返す。
+  ///
+  /// 失うものがないので、元に戻す対象にはしない。
+  bool removeBlankCurrent() {
+    if (!currentMemo.isBlank || _current == pages.length - 1) return false;
+    _discard(pages.removeAt(_current));
+    _shiftDeleted(_current);
+    _openNeighbor();
+    return true;
+  }
+
+  /// 開いていたページがなくなった後に、続けて開くページを決める。
+  void _openNeighbor() {
     // 最後のメモを消したときは、末尾の空ページではなく 1 つ前のメモを開く。
     if (_current == pages.length - 1 && _current > 0) _current--;
     tidy();
-    return true;
   }
 
   /// 削除したページをすべて元の位置に戻し、そのページを開く。
