@@ -1,8 +1,13 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sugu_memo/app_settings.dart';
 import 'package:sugu_memo/memo_card.dart';
+import 'package:sugu_memo/memo_page.dart';
 import 'package:sugu_memo/memo_panel.dart';
 import 'package:sugu_memo/swipe_delete.dart';
+import 'package:sugu_memo/theme.dart';
 
 import 'helpers.dart';
 
@@ -66,22 +71,28 @@ void main() {
           .clipBehavior,
       Clip.none,
     );
-    // ただし、パネルの下の隙間には出さない。
-    final clip = find.descendant(
+    // ただし、上下の端では紙の色へ溶かして、切れ端を見せない。
+    final fades = find.descendant(
       of: find.ancestor(
         of: currentField(tester),
         matching: find.byType(MemoCard),
       ),
       matching: find.byWidgetPredicate(
-        (widget) => widget is ClipRect && widget.clipper != null,
+        (widget) =>
+            widget is DecoratedBox &&
+            widget.decoration is BoxDecoration &&
+            (widget.decoration as BoxDecoration).gradient != null,
       ),
     );
-    final visible = tester
-        .widget<ClipRect>(clip)
-        .clipper!
-        .getClip(tester.getSize(clip))
-        .shift(tester.getTopLeft(clip));
-    expect(visible.bottom, closeTo(panel(tester).bottom, 0.01));
+    expect(fades, findsNWidgets(2));
+    final area = textArea(tester);
+    expect(
+      tester.getRect(fades.first).bottom,
+      lessThanOrEqualTo(area.top + 0.01),
+    );
+    final bottom = tester.getRect(fades.last);
+    expect(bottom.top, greaterThanOrEqualTo(area.bottom - 0.01));
+    expect(bottom.bottom, greaterThanOrEqualTo(panel(tester).bottom));
   });
 
   testWidgets('キーボードを開いて書き足しても、カーソルがパネルに隠れない', (tester) async {
@@ -102,7 +113,7 @@ void main() {
   group('キーボードを閉じるボタン', () {
     final button = find.widgetWithIcon(
       IconButton,
-      Icons.keyboard_hide_outlined,
+      CupertinoIcons.keyboard_chevron_compact_down,
     );
 
     testWidgets('キーボードを開いている間だけ出て、ほかの配置を動かさない', (tester) async {
@@ -114,9 +125,8 @@ void main() {
       List<Rect> layout() => [
         for (final finder in [
           find.byType(MemoPanel),
-          for (final tooltip in ['コピー', 'ページを削除', '検索', '新しいページ'])
+          for (final tooltip in ['コピー', 'ページを削除', '検索', '設定', '新しいページ'])
             find.byTooltip(tooltip),
-          find.text('1文字'),
         ])
           tester.getRect(finder).shift(-panel(tester).topLeft),
       ];
@@ -134,7 +144,7 @@ void main() {
     }, variant: mobile);
 
     for (final width in [320.0, 390.0]) {
-      testWidgets('幅 $width で、48px の範囲に触れると閉じる', (tester) async {
+      testWidgets('幅 $width で、ボタンの端に触れても閉じる', (tester) async {
         usePhoneScreen(tester);
         tester.view.physicalSize = Size(width, 844);
         tester.view.viewInsets = const FakeViewPadding(bottom: 336);
@@ -143,12 +153,10 @@ void main() {
         expect(tester.testTextInput.isVisible, isTrue);
 
         final rect = tester.getRect(button);
-        expect(rect.size, const Size.square(48));
+        expect(rect.width, greaterThanOrEqualTo(40));
+        expect(rect.height, 44);
         expect(panel(tester).expandToInclude(rect), panel(tester));
-        expect(
-          rect.overlaps(tester.getRect(find.byTooltip('新しいページ'))),
-          isFalse,
-        );
+        expect(rect.overlaps(tester.getRect(find.byTooltip('設定'))), isFalse);
 
         // 端のほうに触れても、後ろのページ送りにはならない。
         await tester.tapAt(rect.topLeft + const Offset(3, 3));
@@ -174,6 +182,93 @@ void main() {
     }, variant: mobile);
   });
 
+  group('広告', () {
+    const ad = Key('ad');
+
+    Future<int Function()> launchWithAd(WidgetTester tester) async {
+      usePhoneScreen(tester);
+      tester.view.viewPadding = const FakeViewPadding(top: 47, bottom: 34);
+      tester.view.padding = const FakeViewPadding(top: 47, bottom: 34);
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final settings = AppSettings.load(prefs);
+      addTearDown(settings.dispose);
+      var taps = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: memoTheme(Brightness.light, AccentColor.amber),
+          home: MemoPage(
+            prefs: prefs,
+            settings: settings,
+            banner: GestureDetector(
+              key: ad,
+              behavior: HitTestBehavior.opaque,
+              onTap: () => taps++,
+              child: const SizedBox(width: 320, height: 50),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return () => taps;
+    }
+
+    void showKeyboard(WidgetTester tester, double height) {
+      tester.view.viewInsets = FakeViewPadding(bottom: height);
+      tester.view.padding = FakeViewPadding(
+        top: 47,
+        bottom: height > 34 ? 0 : 34 - height,
+      );
+    }
+
+    testWidgets('キーボードを開いている間は隠し、触れても反応しない', (tester) async {
+      final taps = await launchWithAd(tester);
+      final rest = tester.getRect(find.byKey(ad));
+      expect(rest.bottom, 844 - 34);
+      expect(panel(tester).bottom, rest.top - 8);
+      await tester.tapAt(rest.center);
+      expect(taps(), 1);
+
+      showKeyboard(tester, 336);
+      await tester.pumpAndSettle();
+      // ピルはキーボードのすぐ上に付き、広告の分の隙間を残さない。
+      expect(panel(tester).bottom, 844 - 336 - 8);
+      expect(
+        tester
+            .widget<Visibility>(
+              find.ancestor(
+                of: find.byKey(ad),
+                matching: find.byType(Visibility),
+              ),
+            )
+            .visible,
+        isFalse,
+      );
+      expect(find.byKey(ad).hitTestable(), findsNothing);
+      await tester.tapAt(rest.center);
+      expect(taps(), 1);
+
+      showKeyboard(tester, 0);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.byKey(ad)), rest);
+      expect(find.byKey(ad).hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('キーボードの開け閉めの途中で、ピルが行き過ぎたり跳ねたりしない', (tester) async {
+      await launchWithAd(tester);
+      final rest = panel(tester).bottom;
+      var last = rest;
+      for (var height = 0.0; height <= 336; height += 12) {
+        showKeyboard(tester, height);
+        await tester.pump();
+        final bottom = panel(tester).bottom;
+        expect(last - bottom, inInclusiveRange(0, 12));
+        last = bottom;
+      }
+      expect(last, 844 - 336 - 8);
+    });
+  });
+
   testWidgets('パネルに触れても、後ろの本文には届かない', (tester) async {
     usePhoneScreen(tester);
     await launch(tester, pages: [long]);
@@ -181,22 +276,24 @@ void main() {
     await tester.pump();
     final selection = controllerOf(tester).selection;
     // 文字数の表示のあたり。
-    final spot = panel(tester).bottomCenter - const Offset(0, 24);
+    final spot = panel(tester).center;
     await tester.tapAt(spot);
     await tester.pumpAndSettle();
+    // ピルの横の余白でも同じ。
+    await tester.tapAt(panel(tester).centerLeft - const Offset(6, 0));
     await tester.dragFrom(spot, const Offset(0, -200));
     await tester.pumpAndSettle();
     expect(controllerOf(tester).selection, selection);
     expect(scroll.offset, 0);
   }, variant: mobile);
 
-  testWidgets('パネルのすぐ上から、本文を送れる', (tester) async {
+  testWidgets('ピルのすぐ上から、本文を送れる', (tester) async {
     usePhoneScreen(tester);
     await launch(tester, pages: [long]);
     final scroll = scrollOf(tester)..jumpTo(0);
     await tester.pump();
     await tester.dragFrom(
-      panel(tester).topCenter - const Offset(0, 8),
+      panel(tester).topCenter - const Offset(0, 14),
       const Offset(0, -200),
     );
     await tester.pumpAndSettle();

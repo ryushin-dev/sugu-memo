@@ -11,16 +11,17 @@ import 'theme.dart';
 /// 下向きにこの距離だけなぞったら、キーボードを閉じる。
 const _dismissDistance = 48.0;
 
-/// 紙の角の丸み。
-const cardRadius = BorderRadius.all(Radius.circular(24));
-
 /// 検索で開いたとき、一致した箇所に印を出しておく時間。
 const _flashDuration = Duration(milliseconds: 2400);
 
-/// 本文のまわりの余白。下は、重なっているパネルの分をさらに空ける。
-const _padding = EdgeInsets.fromLTRB(24, 24, 24, 6);
+/// 本文の左右と上の余白。
+const _sidePadding = 20.0;
+const _topPadding = 14.0;
 
-/// 1 ページ分の紙。全面が入力欄になっている。
+/// 本文の最後の行と、ピルの余白との間。
+const _bottomGap = 6.0;
+
+/// 1 ページ分の本文。全面が入力欄になっている。紙の色は、敷く側で塗る。
 class MemoCard extends StatefulWidget {
   const MemoCard({
     super.key,
@@ -155,7 +156,7 @@ class _MemoCardState extends State<MemoCard>
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final paper = colors.surfaceContainerLowest;
     final style = TextStyle(
       fontSize: 17,
       height: 1.65,
@@ -164,102 +165,116 @@ class _MemoCardState extends State<MemoCard>
       color: colors.onSurface,
     );
 
-    final panelInset = panelInsetOf(context);
-    final padding = _padding.copyWith(
-      bottom: _padding.bottom + panelHeight + panelInset,
-    );
+    // 広い画面では、余白を足して読みやすい行の長さに収める。余白に触れても書ける。
+    final side =
+        _sidePadding +
+        math.max(0.0, (MediaQuery.sizeOf(context).width - maxContentWidth) / 2);
+    final bottom = dockHeight + _bottomGap;
+    final padding = EdgeInsets.fromLTRB(side, _topPadding, side, bottom);
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerLowest,
-        borderRadius: cardRadius,
-        // 暗い画面では影が見えないので、代わりに細い縁で紙を浮かせる。
-        border: dark ? Border.all(color: colors.outlineVariant) : null,
-      ),
-      child: ClipRRect(
-        borderRadius: cardRadius,
-        // パネルの下の細い隙間に、文字の切れ端をのぞかせない。
-        child: ClipRect(
-          clipper: _BottomClipper(panelInset),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              CustomPaint(
-                painter: MatchFlashPainter(
-                  highlight: widget.highlight,
-                  controller: widget.memo.controller,
-                  opacity: _flashOpacity,
-                  color: matchColor(colors),
-                  findEditable: _findEditable,
-                  scrollController: _scrollController,
-                ),
-              ),
-              // 入力欄がスクロールとして扱うのは文字のある範囲だけ。余白はここで受け取る。
-              GestureDetector(
-                excludeFromSemantics: true,
-                onVerticalDragStart: (_) => _pulled = 0,
-                onVerticalDragUpdate: (details) => _pull(details.primaryDelta),
-                child: NotificationListener<ScrollNotification>(
-                  onNotification: _onScroll,
-                  child: TextField(
-                    controller: widget.memo.controller,
-                    focusNode: widget.memo.focusNode,
-                    onChanged: (_) => widget.onChanged(),
-                    // ツールバーなどに触れてもキーボードを閉じない(Web の既定では閉じる)。
-                    onTapOutside: (_) {},
-                    // スクロールの範囲はパネルの手前で終わるので、末尾の行もカーソルも隠れない。
-                    // 切り抜かずに描いて、送る途中の文字をパネルの後ろまで見せる。
-                    clipBehavior: Clip.none,
-                    expands: true,
-                    maxLines: null,
-                    keyboardType: TextInputType.multiline,
-                    textAlignVertical: TextAlignVertical.top,
-                    scrollController: _scrollController,
-                    // 1 画面に収まるメモでも、文字の上をなぞってキーボードを閉じられるようにする。
-                    scrollPhysics: const AlwaysScrollableScrollPhysics(),
-                    cursorRadius: const Radius.circular(1),
-                    // 行間まで伸ばさず、文字の高さに合わせる。
-                    cursorHeight: MediaQuery.textScalerOf(context).scale(21),
-                    style: style,
-                    decoration: InputDecoration(
-                      hintText: 'ここにメモ',
-                      hintStyle: TextStyle(
-                        color: colors.onSurfaceVariant.withValues(alpha: 0.55),
-                      ),
-                      border: InputBorder.none,
-                      contentPadding: padding,
-                    ),
-                  ),
-                ),
-              ),
-              if (widget.tip case final tip?)
-                _PageTip(
-                  text: tip,
-                  memo: widget.memo,
-                  hintStyle: style,
-                  padding: padding,
-                  color: colors.onSurfaceVariant.withValues(alpha: 0.7),
-                ),
-            ],
+    return ClipRect(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          CustomPaint(
+            painter: MatchFlashPainter(
+              highlight: widget.highlight,
+              controller: widget.memo.controller,
+              opacity: _flashOpacity,
+              color: matchColor(colors),
+              findEditable: _findEditable,
+              scrollController: _scrollController,
+            ),
           ),
-        ),
+          // 入力欄がスクロールとして扱うのは文字のある範囲だけ。余白はここで受け取る。
+          GestureDetector(
+            excludeFromSemantics: true,
+            onVerticalDragStart: (_) => _pulled = 0,
+            onVerticalDragUpdate: (details) => _pull(details.primaryDelta),
+            child: NotificationListener<ScrollNotification>(
+              onNotification: _onScroll,
+              child: TextField(
+                controller: widget.memo.controller,
+                focusNode: widget.memo.focusNode,
+                onChanged: (_) => widget.onChanged(),
+                // ツールバーなどに触れてもキーボードを閉じない(Web の既定では閉じる)。
+                onTapOutside: (_) {},
+                // スクロールの範囲はピルの手前で終わるので、末尾の行もカーソルも隠れない。
+                // 切り抜かずに描いて、送る途中の文字をピルの後ろまで見せる。
+                clipBehavior: Clip.none,
+                expands: true,
+                maxLines: null,
+                keyboardType: TextInputType.multiline,
+                textAlignVertical: TextAlignVertical.top,
+                scrollController: _scrollController,
+                // 1 画面に収まるメモでも、文字の上をなぞってキーボードを閉じられるようにする。
+                scrollPhysics: const AlwaysScrollableScrollPhysics(),
+                cursorRadius: const Radius.circular(1),
+                // 行間まで伸ばさず、文字の高さに合わせる。
+                cursorHeight: MediaQuery.textScalerOf(context).scale(21),
+                style: style,
+                decoration: InputDecoration(
+                  hintText: 'ここにメモ',
+                  hintStyle: TextStyle(
+                    color: colors.onSurfaceVariant.withValues(alpha: 0.55),
+                  ),
+                  border: InputBorder.none,
+                  contentPadding: padding,
+                ),
+              ),
+            ),
+          ),
+          if (widget.tip case final tip?)
+            _PageTip(
+              text: tip,
+              memo: widget.memo,
+              hintStyle: style,
+              padding: padding,
+              color: colors.onSurfaceVariant.withValues(alpha: 0.7),
+            ),
+          // 上下の端を通る文字は、紙に溶けるように薄くして切れ端を見せない。
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: _topPadding,
+            child: _EdgeFade(color: paper, edge: Alignment.topCenter),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: bottom,
+            child: _EdgeFade(color: paper, edge: Alignment.bottomCenter),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// 下端から [inset] の分だけを描かない。
-class _BottomClipper extends CustomClipper<Rect> {
-  const _BottomClipper(this.inset);
+/// [edge] の側へ向けて、紙の色 [color] に溶かす重ね塗り。
+class _EdgeFade extends StatelessWidget {
+  const _EdgeFade({required this.color, required this.edge});
 
-  final double inset;
-
-  @override
-  Rect getClip(Size size) =>
-      Rect.fromLTWH(0, 0, size.width, math.max(0, size.height - inset));
+  final Color color;
+  final Alignment edge;
 
   @override
-  bool shouldReclip(_BottomClipper old) => inset != old.inset;
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: -edge,
+            end: edge,
+            colors: [color.withValues(alpha: 0), color],
+            stops: const [0, 0.7],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// 書き始めるまでの間、ヒント文のすぐ下に添える小さな案内。

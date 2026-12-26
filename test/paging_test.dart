@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:sugu_memo/memo_card.dart';
 import 'package:sugu_memo/memo_page.dart';
 
 import 'helpers.dart';
@@ -89,10 +90,32 @@ void main() {
     expect(isEditing(tester), isTrue);
   }, variant: mobile);
 
-  testWidgets('端に見えている隣のページに触れるとめくれる', (tester) async {
+  testWidgets('画面の端に触れてもめくれず、めくる間だけ紙の境目が見える', (tester) async {
     usePhoneScreen(tester);
     await launch(tester, pages: ['A', 'B']);
-    await tester.tapAt(const Offset(386, 200));
+    for (final x in [2.0, 388.0]) {
+      await tester.tapAt(Offset(x, 200));
+      await tester.pumpAndSettle();
+      expect(currentText(tester), 'A');
+    }
+
+    List<Rect> papers() => [
+      for (final element in find.byType(MemoCard).evaluate())
+        tester.getRect(find.byWidget(element.widget)),
+    ]..sort((a, b) => a.left.compareTo(b.left));
+    // 隣の紙は、画面のすぐ外に用意してある。
+    expect(papers().first.left, closeTo(0, 0.01));
+    expect(papers().first.right, closeTo(390, 0.01));
+    expect(papers()[1].left, closeTo(406, 0.01));
+
+    final gesture = await tester.startGesture(const Offset(300, 300));
+    for (var i = 0; i < 5; i++) {
+      await gesture.moveBy(const Offset(-30, 0));
+      await tester.pump();
+    }
+    expect(papers().first.right, inExclusiveRange(200, 374));
+    expect(papers()[1].left - papers().first.right, closeTo(16, 0.01));
+    await gesture.up();
     await tester.pumpAndSettle();
     expect(currentText(tester), 'B');
   });

@@ -188,7 +188,7 @@ void main() {
         tester.getSize(
           find.ancestor(of: gear, matching: find.byType(IconButton)),
         ),
-        const Size.square(48),
+        size.width < 380 ? const Size(43.2, 44) : const Size.square(44),
       );
       await open(tester);
       await choose(tester, AccentColor.gray.label);
@@ -200,46 +200,50 @@ void main() {
     });
   }
 
-  group('紙のまわりの余白', () {
+  group('本文の領域', () {
     for (final width in [320.0, 375.0, 390.0, 430.0]) {
-      testWidgets('幅 $width で、左右は 8〜12px、上はステータスバーのすぐ下', (tester) async {
+      testWidgets('幅 $width で、紙は画面いっぱいで、ピルだけが浮く', (tester) async {
         usePhoneScreen(tester);
         tester.view.physicalSize = Size(width, 844);
         tester.view.padding = const FakeViewPadding(top: 47, bottom: 34);
-        await launch(tester, pages: ['A', 'B', 'C'], current: 1);
+        tester.view.viewPadding = const FakeViewPadding(top: 47, bottom: 34);
+        await launch(tester, pages: ['A', '行\n' * 80, 'C'], current: 1);
         final card = tester.getRect(
           find.ancestor(
             of: currentField(tester),
             matching: find.byType(MemoCard),
           ),
         );
-        expect(card.left, inInclusiveRange(8, 12));
-        expect(width - card.right, closeTo(card.left, 0.01));
-        expect(card.top - 47, inInclusiveRange(2, 6));
-        expect(844 - 34 - card.bottom, inInclusiveRange(6, 10));
+        expect(card.left, closeTo(0, 0.01));
+        expect(card.right, closeTo(width, 0.01));
+        expect(card.top, 47);
+        expect(card.bottom, 844 - 34);
 
-        // パネルは紙の中に、左右と下を同じだけ空けて収まる。
+        final area = textArea(tester);
+        expect(area.left, closeTo(20, 0.01));
+        expect(width - area.right, closeTo(20, 0.01));
+        expect(area.top - 47, inInclusiveRange(8, 16));
+
         final panel = tester.getRect(find.byType(MemoPanel));
-        final inset = panel.left - card.left;
-        expect(inset, inInclusiveRange(3.99, 8.01));
-        expect(card.right - panel.right, closeTo(inset, 0.01));
-        expect(card.bottom - panel.bottom, closeTo(inset, 0.01));
-
-        // 左右とも、隣の紙の端が見えている。
-        final cards = [
-          for (final element in find.byType(MemoCard).evaluate())
-            tester.getRect(find.byWidget(element.widget)),
-        ];
-        expect(
-          cards.where((c) => c.left > card.right && c.left < width - 2),
-          hasLength(1),
-        );
-        expect(
-          cards.where((c) => c.right < card.left && c.right > 2),
-          hasLength(1),
-        );
+        expect(panel.left, closeTo(12, 0.01));
+        expect(width - panel.right, closeTo(12, 0.01));
+        expect(panel.height, 44);
+        expect(card.bottom - panel.bottom, 8);
+        expect(panel.top - area.bottom, inInclusiveRange(4, 12));
       });
     }
+
+    testWidgets('広い画面では、行の長さとピルの幅を抑えて中央に置く', (tester) async {
+      usePhoneScreen(tester);
+      tester.view.physicalSize = const Size(1194, 834);
+      await launch(tester, pages: ['A']);
+      final area = textArea(tester);
+      expect(area.width, lessThanOrEqualTo(maxContentWidth));
+      expect(area.center.dx, closeTo(597, 0.01));
+      final panel = tester.getRect(find.byType(MemoPanel));
+      expect(panel.width, maxPillWidth);
+      expect(panel.center.dx, closeTo(597, 0.01));
+    });
   });
 
   testWidgets('ステータスバーの文字の色も、選んだ外観に合わせる', (tester) async {

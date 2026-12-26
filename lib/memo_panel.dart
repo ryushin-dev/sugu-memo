@@ -1,64 +1,46 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'page_indicator.dart';
+/// ピルの高さ。文字を大きくする設定でも変わらない。
+const pillHeight = 44.0;
 
-const _toolbarHeight = 48.0;
+/// ピルのまわりの余白。ここも、上へなぞって削除する範囲に含める。
+const pillMargin = EdgeInsets.fromLTRB(12, 4, 12, 8);
 
-/// 紙の下端に重ねる操作パネルの高さ。文字を大きくする設定でも変わらない。
-const panelHeight = indicatorHeight + _toolbarHeight;
+/// 画面の下端で、ピルとその余白が占める高さ。
+final dockHeight = pillHeight + pillMargin.vertical;
 
-/// 紙の縁からパネルまでの隙間。幅の狭い画面では、操作の場所を優先して詰める。
-double panelInsetOf(BuildContext context) =>
-    MediaQuery.sizeOf(context).width < 380 ? 4 : 8;
+/// 広い画面では、ピルを横に伸ばしきらない。
+const maxPillWidth = 440.0;
 
-/// 紙の下端に浮かべる半透明のパネル。上がページ位置、下がツールバー。
+/// 本文の上に浮かべる、細いピル型の操作パネル。
 ///
-/// 背景はぼかさない。文字の入力やスクロールのたびに、後ろをぼかし直すことになる。
-/// 代わりに濃いめの半透明にして、文字の上でもアイコンを読めるようにしている。
+/// 縁は描かず、紙とのわずかな色の差と小さな影だけで浮かせる。文字の入力や
+/// スクロールのたびに描き直すことになるので、背景はぼかさない。
 class MemoPanel extends StatelessWidget {
-  const MemoPanel({
-    super.key,
-    required this.radius,
-    required this.position,
-    required this.toolbar,
-  });
+  const MemoPanel({super.key, required this.child});
 
-  final double radius;
-  final Widget position;
-  final Widget toolbar;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final dark = colors.brightness == Brightness.dark;
     return RepaintBoundary(
-      // パネルの隙間に触れても、後ろの本文には届かせない。
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        excludeFromSemantics: true,
-        onTap: () {},
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          color: dark ? colors.outlineVariant : colors.surface,
+          shape: const StadiumBorder(),
+          shadows: [
+            BoxShadow(
+              color: dark ? const Color(0x40000000) : const Color(0x245C4522),
+              blurRadius: 8,
+              offset: const Offset(0, 1),
+            ),
+          ],
+        ),
         child: Material(
-          // 紙との差が出るよう、明るい画面では台紙の色、暗い画面では縁の色を敷く。
-          color: (dark ? colors.outlineVariant : colors.surface).withValues(
-            alpha: 0.88,
-          ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(radius),
-            side: BorderSide(
-              color: dark
-                  ? colors.onSurface.withValues(alpha: 0.08)
-                  : colors.outlineVariant.withValues(alpha: 0.8),
-            ),
-          ),
-          child: SizedBox(
-            height: panelHeight,
-            child: Column(
-              children: [
-                position,
-                SizedBox(height: _toolbarHeight, child: toolbar),
-              ],
-            ),
-          ),
+          type: MaterialType.transparency,
+          child: SizedBox(height: pillHeight, child: child),
         ),
       ),
     );

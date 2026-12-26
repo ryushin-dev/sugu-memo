@@ -196,22 +196,32 @@ void main() {
           final field = tester.getRect(currentField(tester));
           final area = textArea(tester);
           expect(toolbar.bottom, lessThanOrEqualTo(size.height - keyboard));
-          // 紙はパネルの後ろまで広がり、本文の行はパネルの手前で止まる。
+          // 本文はピルの後ろまで広がり、行はピルの手前で止まる。
           expect(field.expandToInclude(panel), field);
           expect(area.bottom, lessThanOrEqualTo(panel.top));
           expect(area.height, greaterThan(30));
-          for (final tooltip in ['コピー', 'ページを削除', '検索', '新しいページ']) {
-            expect(
-              tester.getSize(
-                find.ancestor(
-                  of: find.byTooltip(tooltip),
-                  matching: find.byType(IconButton),
-                ),
+          expect(panel.height, pillHeight);
+          var right = panel.left;
+          for (final tooltip in [
+            'コピー',
+            'ページを削除',
+            '検索',
+            if (keyboard > 0) 'キーボードを閉じる',
+            '設定',
+            '新しいページ',
+          ]) {
+            final button = tester.getRect(
+              find.ancestor(
+                of: find.byTooltip(tooltip),
+                matching: find.byType(IconButton),
               ),
-              const Size.square(48),
-              reason: tooltip,
             );
+            expect(button.width, inInclusiveRange(40, 44), reason: tooltip);
+            expect(button.height, 44, reason: tooltip);
+            expect(button.left, greaterThanOrEqualTo(right), reason: tooltip);
+            right = button.right;
           }
+          expect(right, lessThanOrEqualTo(panel.right));
 
           await tester.tap(find.byTooltip('ページを削除'));
           await tester.pumpAndSettle();

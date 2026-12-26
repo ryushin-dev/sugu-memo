@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sugu_memo/memo_page.dart';
+import 'package:sugu_memo/memo_panel.dart';
 import 'package:sugu_memo/page_indicator.dart';
 import 'package:sugu_memo/swipe_delete.dart';
 
@@ -58,12 +59,15 @@ void main() {
     expect(firstLineOf('一行だけ'), '一行だけ');
   });
 
-  testWidgets('帯は紙の下端に重なり、48px の高さがある', (tester) async {
+  testWidgets('帯は画面の下端に重なり、ピルとそのまわりを含む', (tester) async {
     usePhoneScreen(tester);
     await launch(tester, pages: ['A']);
     final paper = tester.getRect(currentField(tester));
-    expect(strip(tester).height, 48);
-    expect(strip(tester).width, closeTo(paper.width - 16, 0.01));
+    final pill = tester.getRect(find.byType(MemoPanel));
+    expect(strip(tester), pillMargin.inflateRect(pill));
+    expect(strip(tester).height, greaterThanOrEqualTo(48));
+    expect(strip(tester).width, paper.width);
+    expect(strip(tester).bottom, paper.bottom);
     expect(paper.expandToInclude(strip(tester)), paper);
     expect(strip(tester).top, greaterThanOrEqualTo(textArea(tester).bottom));
   });
@@ -113,6 +117,9 @@ void main() {
       rect.topCenter + const Offset(0, 2),
       rect.centerLeft + const Offset(2, 0),
       rect.centerRight - const Offset(2, 0),
+      // ボタンの上からでもよい。
+      tester.getCenter(find.byTooltip('コピー')),
+      tester.getCenter(find.byTooltip('新しいページ')),
     ]) {
       final gesture = await pull(tester, 90, from: from);
       await gesture.up();
@@ -296,12 +303,16 @@ void main() {
     expect(tester.widget<PageIndicator>(find.byType(PageIndicator)).length, 1);
   });
 
-  testWidgets('帯のタップでは、これまでどおりめくれる', (tester) async {
+  testWidgets('ページ位置の左右のタップで、前後にめくれる', (tester) async {
     usePhoneScreen(tester);
     await launch(tester, pages: ['A', 'B']);
-    await tester.tapAt(strip(tester).centerRight - const Offset(40, 0));
+    final position = tester.getRect(find.byType(PageIndicator));
+    await tester.tapAt(position.centerRight - const Offset(8, 0));
     await tester.pumpAndSettle();
     expect(currentText(tester), 'B');
+    await tester.tapAt(position.centerLeft + const Offset(8, 0));
+    await tester.pumpAndSettle();
+    expect(currentText(tester), 'A');
   });
 
   for (final size in [const Size(320, 568), const Size(844, 390)]) {

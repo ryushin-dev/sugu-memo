@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
@@ -37,19 +36,17 @@ const _noticeDuration = Duration(milliseconds: 1600);
 /// 動きが止まってから、現在位置の帯を消し始めるまでの時間。
 const positionBarDuration = Duration(milliseconds: 900);
 
-/// これより低いとき(横向きでキーボードを開いたときなど)は、書く場所を優先して
-/// 広告を隠す。
+/// 画面がこれより低いときは、書く場所を優先して広告を隠す。
 const _minHeightForBanner = 280.0;
 
-/// 画面の幅に対する 1 ページの幅。隣のページの端を少し見せて、めくれることを伝える。
-///
-/// 紙の左右の余白は、この残りの半分と [_cardMargin] を合わせて 10px 前後になる。
-const _pageFraction = 0.964;
+/// めくる間だけ紙と紙の間に見える、台紙の幅。止まっているときは画面の外にある。
+const _pageGap = 16.0;
 
-/// 1 ページの中での、紙のまわりの余白。
+/// めくる範囲の幅に対する 1 ページの幅。
 ///
-/// 上はステータスバーのすぐ下に寄せる。
-const _cardMargin = EdgeInsets.fromLTRB(3, 4, 3, 8);
+/// 範囲を画面より少し広く取り、隣の紙を画面の外で用意しておく。めくり始めが滑らかに
+/// なり、＋を押してすぐにキーボードも開ける。
+const _pageFraction = 0.96;
 
 class MemoPage extends StatefulWidget {
   const MemoPage({
@@ -372,13 +369,8 @@ class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
         duration: undoDuration,
         // 操作ボタンがあると既定では消えないため、時間で閉じるよう指定する。
         persist: false,
-        // 操作パネルを覆わないよう、その上に出す。
-        margin: EdgeInsets.fromLTRB(
-          20,
-          0,
-          20,
-          _cardMargin.bottom + panelInsetOf(context) + panelHeight + 8,
-        ),
+        // ピルを覆わないよう、その上に出す。
+        margin: EdgeInsets.fromLTRB(16, 0, 16, dockHeight + 4),
         action: SnackBarAction(label: '元に戻す', onPressed: _undoDelete),
       ),
     );
@@ -416,73 +408,107 @@ class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final paper = theme.colorScheme.surfaceContainerLowest;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: systemUiStyle(Theme.of(context)),
+      value: systemUiStyle(theme, paper),
       child: Scaffold(
-        body: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, constraints) => Column(
+        backgroundColor: paper,
+        // キーボードの分は、広告の場所と合わせて下で空ける。
+        resizeToAvoidBottomInset: false,
+        body: LayoutBuilder(
+          builder: (context, constraints) {
+            final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+            return Column(
               children: [
-                Expanded(child: _buildPages()),
-                Offstage(
-                  offstage: constraints.maxHeight < _minHeightForBanner,
-                  child: widget.banner,
+                Expanded(
+                  // 下端の余白とキーボードは、この外側で避けている。
+                  child: MediaQuery.removeViewInsets(
+                    context: context,
+                    removeBottom: true,
+                    child: Builder(
+                      builder: (context) => MediaQuery.removePadding(
+                        context: context,
+                        removeBottom: true,
+                        child: Builder(
+                          builder: (context) =>
+                              _buildPages(context, keyboardOpen: keyboard > 0),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                // 広告の場所にキーボードを重ねる。高さを足し引きしないので、開け閉めの
+                // 途中で広告を出し入れしても、ピルが跳ねない。
+                ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: keyboard),
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      bottom: MediaQuery.viewPaddingOf(context).bottom,
+                    ),
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      heightFactor: 1,
+                      child: Offstage(
+                        offstage: constraints.maxHeight < _minHeightForBanner,
+                        child: Visibility(
+                          visible: keyboard == 0,
+                          // 読み込んだ広告と高さは残し、見た目と反応だけを止める。
+                          maintainState: true,
+                          maintainAnimation: true,
+                          maintainSize: true,
+                          child: widget.banner,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ],
-            ),
-          ),
+            );
+          },
         ),
       ),
     );
   }
 
-  /// 開いている紙の下端に重ねる、ページ位置の表示とツールバー。
+  /// 本文の下端に浮かべるピル。まわりの余白も含めて、上へなぞると削除に進む。
   ///
   /// めくる間も動かないが、削除のために紙を持ち上げるときは一緒に上がる。
-  Widget _buildPanel(BuildContext context) {
-    final inset = panelInsetOf(context);
+  Widget _buildDock({required bool keyboardOpen}) {
     return Align(
       alignment: Alignment.bottomCenter,
-      child: FractionallySizedBox(
-        widthFactor: _pageFraction,
-        child: Center(
-          heightFactor: 1,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: maxContentWidth),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: maxPillWidth + pillMargin.horizontal,
+        ),
+        child: AnimatedBuilder(
+          animation: _pulled,
+          builder: (context, child) => Transform.translate(
+            offset: Offset(0, -liftFor(_pulled.value)),
+            child: child,
+          ),
+          child: SwipeDeleteStrip(
+            distance: _pulled,
+            canStart: _canSwipeDelete,
+            onDelete: _swipeDelete,
             child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                _cardMargin.left + inset,
-                0,
-                _cardMargin.right + inset,
-                _cardMargin.bottom + inset,
-              ),
-              child: AnimatedBuilder(
-                animation: _pulled,
-                builder: (context, child) => Transform.translate(
-                  offset: Offset(0, -liftFor(_pulled.value)),
-                  child: child,
-                ),
-                // 文字を大きくする設定でも、操作部分が紙の場所を奪わないようにする。
-                child: MediaQuery.withClampedTextScaling(
-                  maxScaleFactor: 1.4,
-                  child: MemoPanel(
-                    // 紙の角と中心をそろえる。
-                    radius: cardRadius.bottomLeft.x - inset,
-                    position: SwipeDeleteStrip(
-                      distance: _pulled,
-                      canStart: _canSwipeDelete,
-                      onDelete: _swipeDelete,
-                      child: _buildPosition(),
-                    ),
-                    toolbar: MemoToolbar(
-                      controller: _book.currentMemo.controller,
-                      saved: _saved,
-                      notice: _notice,
-                      onCopy: _copy,
-                      onDelete: _book.canDeleteCurrent ? _delete : null,
-                      onSearch: _search,
-                      onNewPage: _newPage,
-                    ),
+              padding: pillMargin,
+              // 文字を大きくする設定でも、細い 1 段に収める。
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.4,
+                child: MemoPanel(
+                  child: MemoToolbar(
+                    controller: _book.currentMemo.controller,
+                    saved: _saved,
+                    notice: _notice,
+                    position: _buildPosition(),
+                    onCopy: _copy,
+                    onDelete: _book.canDeleteCurrent ? _delete : null,
+                    onSearch: _search,
+                    onSettings: () =>
+                        showSettingsSheet(context, widget.settings),
+                    onNewPage: _newPage,
+                    onCloseKeyboard: keyboardOpen ? _closeKeyboard : null,
                   ),
                 ),
               ),
@@ -494,14 +520,9 @@ class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
   }
 
   /// ページ位置の表示。動いている間は、ドットの代わりに細い帯を出す。
-  ///
-  /// 左端に設定、キーボードが開いている間は右端に閉じるボタンを重ねる。ツールバーの
-  /// 列に足すと文字数の場所がなくなるので、空いているこちらに置く。
   Widget _buildPosition() {
-    // Scaffold の中ではキーボードの分が差し引かれるため、外側の context で見る。
-    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Stack(
-      alignment: Alignment.topCenter,
+      fit: StackFit.expand,
       children: [
         PageIndicator(
           current: _book.current,
@@ -509,9 +530,11 @@ class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
           dotsOpacity: ReverseAnimation(_bar),
           onTurn: _turnTo,
         ),
-        Padding(
-          // 両端のボタンを避ける。片方しかないときも、中央からずらさない。
-          padding: const EdgeInsets.fromLTRB(56, 10, 56, 0),
+        Positioned(
+          left: 6,
+          right: 6,
+          // 数字は帯と並べて出したままなので、重ならないよう下端に寄せる。
+          bottom: _book.pages.length > maxDots ? 3 : indicatorCenter - 1,
           child: PositionBar(
             pages: _book.pages,
             current: _book.current,
@@ -519,23 +542,6 @@ class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
             opacity: _bar,
           ),
         ),
-        Positioned(
-          left: toolbarInsetOf(context),
-          child: IconButton(
-            tooltip: '設定',
-            onPressed: () => showSettingsSheet(context, widget.settings),
-            icon: const Icon(CupertinoIcons.gear_alt),
-          ),
-        ),
-        if (keyboardOpen)
-          Positioned(
-            right: toolbarInsetOf(context),
-            child: IconButton(
-              tooltip: 'キーボードを閉じる',
-              onPressed: _closeKeyboard,
-              icon: const Icon(Icons.keyboard_hide_outlined),
-            ),
-          ),
       ],
     );
   }
@@ -547,12 +553,13 @@ class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
     return _showTip ? '書いたら、左へスワイプで新しいページ' : null;
   }
 
-  Widget _buildPages() {
-    // 削除の表示が紙の上だけに出て、広告を覆わないようにする。
+  Widget _buildPages(BuildContext context, {required bool keyboardOpen}) {
+    // 削除の表示が本文の上だけに出て、広告を覆わないようにする。
     return ScaffoldMessenger(
       key: _messengerKey,
       child: Scaffold(
-        backgroundColor: Colors.transparent,
+        // 紙の外に見える台紙。止まっている間は紙で隠れている。
+        backgroundColor: Theme.of(context).colorScheme.surface,
         resizeToAvoidBottomInset: false,
         primary: false,
         body: Stack(
@@ -573,25 +580,35 @@ class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
               child: PageDragLayer(
                 controller: _pageController,
                 onWheelTurn: _turnBy,
-                // パネルの上からでも、横になぞればめくれるようにする。
+                // ピルの上からでも、横になぞればめくれるようにする。
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    PageView.builder(
-                      // 紙の影が下端で切れないようにする。
-                      clipBehavior: Clip.none,
-                      controller: _pageController,
-                      onPageChanged: _onPageChanged,
-                      itemCount: _book.pages.length,
-                      findChildIndexCallback: (key) {
-                        final index = _book.pages.indexWhere(
-                          (memo) => memo.key == key,
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final width =
+                            (constraints.maxWidth + _pageGap) / _pageFraction;
+                        return OverflowBox(
+                          minWidth: width,
+                          maxWidth: width,
+                          child: PageView.builder(
+                            // 持ち上げた紙が上端で切れないようにする。
+                            clipBehavior: Clip.none,
+                            controller: _pageController,
+                            onPageChanged: _onPageChanged,
+                            itemCount: _book.pages.length,
+                            findChildIndexCallback: (key) {
+                              final index = _book.pages.indexWhere(
+                                (memo) => memo.key == key,
+                              );
+                              return index < 0 ? null : index;
+                            },
+                            itemBuilder: _buildPage,
+                          ),
                         );
-                        return index < 0 ? null : index;
                       },
-                      itemBuilder: _buildPage,
                     ),
-                    _buildPanel(context),
+                    _buildDock(keyboardOpen: keyboardOpen),
                   ],
                 ),
               ),
@@ -602,108 +619,45 @@ class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
     );
   }
 
-  /// 開いている位置から [index] 番目の紙までの隔たり。正面が 0、隣から先は 1。
-  ///
-  /// 動き出しと止まり際がなめらかになるよう、緩急をつけてある。
-  double _distanceTo(int index) => Curves.easeInOutSine.transform(
-    (_pagePosition - index).abs().clamp(0.0, 1.0),
-  );
-
-  double get _pagePosition => _pageController.position.hasContentDimensions
-      ? _pageController.page!
-      : _book.current.toDouble();
-
   Widget _buildPage(BuildContext context, int index) {
     final memo = _book.pages[index];
     final isCurrent = index == _book.current;
+    final safe = MediaQuery.paddingOf(context);
 
     return AnimatedBuilder(
       key: memo.key,
-      animation: Listenable.merge([_pageController, _appear, _pulled]),
-      builder: (context, child) {
-        // 離れたページほど、わずかに小さく薄くする。
-        final distance = _distanceTo(index);
-        final appear = index == _book.current
-            ? Curves.easeOut.transform(_appear.value)
-            : 1.0;
-        return Opacity(
-          opacity: (1 - 0.4 * distance) * appear,
-          child: Transform.scale(
-            scale: 1 - 0.05 * distance - 0.04 * (1 - appear),
-            // 隣のページは手前の端を動かさず、画面の端から見えるようにする。
-            alignment: switch (index - _pagePosition) {
-              > 0 => Alignment.centerLeft,
-              < 0 => Alignment.centerRight,
-              _ => Alignment.center,
-            },
-            child: Transform.translate(
-              offset: Offset(
-                0,
-                index == _book.current ? -liftFor(_pulled.value) : 0,
-              ),
-              child: child,
-            ),
-          ),
-        );
-      },
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: maxContentWidth),
-          // 端に見えている隣のページは、触れるとめくれる。見えている幅は細いので、
-          // 紙のまわりの余白でも受け取る。
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: isCurrent ? null : () => _turnTo(index),
-            child: Padding(
-              padding: _cardMargin,
-              child: IgnorePointer(
-                ignoring: !isCurrent,
-                child: AnimatedBuilder(
-                  animation: _pageController,
-                  builder: (context, child) => DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: cardRadius,
-                      boxShadow: _shadowOf(context, 1 - _distanceTo(index)),
-                    ),
-                    child: child,
-                  ),
-                  child: MemoCard(
-                    memo: memo,
-                    tip: _tipFor(index),
-                    onChanged: _onChanged,
-                    onScroll: _onMemoScroll,
-                    highlight: switch (_highlight) {
-                      (final found, final highlight) when found == memo =>
-                        highlight,
-                      _ => null,
-                    },
-                  ),
-                ),
+      animation: Listenable.merge([_appear, _pulled]),
+      builder: (context, child) => Opacity(
+        opacity: isCurrent ? Curves.easeOut.transform(_appear.value) : 1,
+        child: Transform.translate(
+          offset: Offset(0, isCurrent ? -liftFor(_pulled.value) : 0),
+          child: child,
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: _pageGap / 2),
+        // 紙はステータスバーの後ろまで敷き、本文はそのすぐ下から始める。
+        child: ColoredBox(
+          color: Theme.of(context).colorScheme.surfaceContainerLowest,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(safe.left, safe.top, safe.right, 0),
+            child: IgnorePointer(
+              ignoring: !isCurrent,
+              child: MemoCard(
+                memo: memo,
+                tip: _tipFor(index),
+                onChanged: _onChanged,
+                onScroll: _onMemoScroll,
+                highlight: switch (_highlight) {
+                  (final found, final highlight) when found == memo =>
+                    highlight,
+                  _ => null,
+                },
               ),
             ),
           ),
         ),
       ),
     );
-  }
-
-  /// 正面に来た紙ほど浮かび上がらせる影。
-  ///
-  /// 隣の紙の影は、開いている紙の端を汚すので落とさない。
-  List<BoxShadow>? _shadowOf(BuildContext context, double lift) {
-    if (Theme.of(context).brightness == Brightness.dark) return null;
-    const tint = Color(0xFF5C4522);
-    return [
-      BoxShadow(
-        color: tint.withValues(alpha: 0.08 * lift),
-        blurRadius: 24,
-        offset: const Offset(0, 8),
-      ),
-      BoxShadow(
-        color: tint.withValues(alpha: 0.03 + 0.04 * lift),
-        blurRadius: 3,
-        offset: const Offset(0, 1),
-      ),
-    ];
   }
 }

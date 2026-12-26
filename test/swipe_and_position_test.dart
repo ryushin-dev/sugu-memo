@@ -149,7 +149,7 @@ void main() {
       expect(bar(tester).position, inExclusiveRange(1 / 4, 2 / 4));
 
       await gesture.up();
-      await pumpFor(tester, 600);
+      await pumpFor(tester, 700);
       expect(currentText(tester), 'B');
       expect(opacity(tester), 1);
       expect(bar(tester).position, closeTo(2 / 4, 0.001));

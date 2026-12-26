@@ -6,14 +6,14 @@ import 'app_settings.dart';
 /// 広い画面でも読みやすい行の長さに収める。
 const maxContentWidth = 720.0;
 
-/// ステータスバーなどを、背景になじませる指定。
-SystemUiOverlayStyle systemUiStyle(ThemeData theme) =>
+/// ステータスバーなどを、画面の下端の色 [background] になじませる指定。
+SystemUiOverlayStyle systemUiStyle(ThemeData theme, Color background) =>
     (theme.brightness == Brightness.dark
             ? SystemUiOverlayStyle.light
             : SystemUiOverlayStyle.dark)
         .copyWith(
           statusBarColor: Colors.transparent,
-          systemNavigationBarColor: theme.colorScheme.surface,
+          systemNavigationBarColor: background,
         );
 
 /// 検索で一致した文字につける印の色。
@@ -46,8 +46,9 @@ BoxDecoration paperDecoration(ColorScheme colors, double radius) {
 /// (削除の確認だけは `error` の赤)。
 /// ほかはすべて温かみのある無彩色に寄せる。
 ///
-/// 背景(台紙)は `surface`、メモ面(紙)は `surfaceContainerLowest` を使う。
-/// 台紙の色は、起動画面にも同じ値を書いている(変えるときは合わせて直す)。
+/// メモ面(紙)は `surfaceContainerLowest` で、画面全体に敷く。めくる間や持ち上げたときに
+/// 紙の外に見える台紙と、検索画面の背景は `surface` を使う。
+/// 紙の色は、起動画面にも同じ値を書いている(変えるときは合わせて直す)。
 /// - `web/index.html`、`web/manifest.json`
 /// - `ios/Runner/Assets.xcassets/LaunchBackground.colorset`
 /// - `android/app/src/main/res/values/colors.xml`、`values-night/colors.xml`
