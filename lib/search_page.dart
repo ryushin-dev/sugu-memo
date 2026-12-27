@@ -142,7 +142,7 @@ class _SearchPageState extends State<SearchPage> {
                       autocorrect: false,
                       cursorRadius: const Radius.circular(1),
                       cursorHeight: MediaQuery.textScalerOf(context).scale(20),
-                      style: TextStyle(fontSize: 16, color: colors.onSurface),
+                      style: TextStyle(fontSize: 17, color: colors.onSurface),
                       decoration: InputDecoration(
                         hintText: 'すべてのページから探す',
                         hintMaxLines: 1,
@@ -183,7 +183,7 @@ class _SearchPageState extends State<SearchPage> {
               foregroundColor: colors.onSurfaceVariant,
               minimumSize: const Size(48, 48),
               padding: const EdgeInsets.symmetric(horizontal: 10),
-              textStyle: mincho.copyWith(fontSize: 14),
+              textStyle: const TextStyle(fontSize: 14),
             ),
             child: const Text('閉じる'),
           ),
@@ -273,8 +273,8 @@ class _Result extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 15,
-                      height: 1.55,
-                      letterSpacing: 0.2,
+                      height: 1.5,
+                      letterSpacing: 0,
                       color: colors.onSurface,
                     ),
                   ),

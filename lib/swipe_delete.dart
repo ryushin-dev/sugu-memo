@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'line_icon.dart';
-import 'theme.dart';
 
 /// 指を置いた位置からこの距離だけ上へなぞって離すと、ページの削除に進む。
 const swipeDeleteDistance = 60.0;
@@ -205,7 +204,7 @@ class _ConfirmDialog extends StatelessWidget {
     ButtonStyle button(Color color, FontWeight weight) => TextButton.styleFrom(
       foregroundColor: color,
       minimumSize: const Size(72, 48),
-      textStyle: mincho.copyWith(fontSize: 15, fontWeight: weight),
+      textStyle: TextStyle(fontSize: 15, fontWeight: weight),
     );
     return AlertDialog(
       backgroundColor: colors.surfaceContainerLowest,
@@ -221,7 +220,7 @@ class _ConfirmDialog extends StatelessWidget {
       ),
       titlePadding: const EdgeInsets.fromLTRB(24, 26, 24, 0),
       title: const Text('このページを削除しますか？'),
-      titleTextStyle: mincho.copyWith(
+      titleTextStyle: TextStyle(
         fontSize: 17,
         height: 1.5,
         fontWeight: FontWeight.w600,

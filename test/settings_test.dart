@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,6 +10,7 @@ import 'package:sugu_memo/main.dart';
 import 'package:sugu_memo/memo_card.dart';
 import 'package:sugu_memo/memo_panel.dart';
 import 'package:sugu_memo/settings_sheet.dart';
+import 'package:sugu_memo/swipe_delete.dart';
 import 'package:sugu_memo/theme.dart';
 
 import 'helpers.dart';
@@ -283,50 +286,70 @@ void main() {
     });
   }
 
-  testWidgets('本文も操作部分も、iOS の明朝体で表示する', (tester) async {
+  testWidgets('本文も操作部分も、iOS のシステムフォントで表示する', (tester) async {
     usePhoneScreen(tester);
     await launch(tester, pages: ['本文']);
-    String? familyOf(Finder text) => tester
-        .widget<RichText>(
-          find.descendant(of: text, matching: find.byType(RichText)),
-        )
-        .text
-        .style!
-        .fontFamily;
-    const family = 'Hiragino Mincho ProN';
-    expect(
-      tester
-          .widget<EditableText>(
-            find.descendant(
-              of: currentField(tester),
-              matching: find.byType(EditableText),
-            ),
-          )
-          .style
-          .fontFamily,
-      family,
-    );
-    expect(familyOf(find.text('2文字')), family);
-    expect(familyOf(find.text('1 / 1')), family);
+
+    // 書体の指定がないか、Flutter が iOS のシステムフォントを指す名前だけを使う。
+    void expectSystemFont(TextStyle style, String reason) {
+      expect(
+        style.fontFamily,
+        anyOf(isNull, 'CupertinoSystemText', 'CupertinoSystemDisplay'),
+        reason: reason,
+      );
+      expect(style.fontFamilyFallback, anyOf(isNull, isEmpty), reason: reason);
+    }
+
+    void expectAllSystemFont(List<String> labels) {
+      for (final label in labels) {
+        expect(find.text(label), findsWidgets, reason: label);
+      }
+      for (final editable in tester.widgetList<EditableText>(
+        find.byType(EditableText),
+      )) {
+        expectSystemFont(editable.style, '入力欄');
+      }
+      final texts = find.descendant(
+        of: find.byType(Text),
+        matching: find.byType(RichText),
+      );
+      for (final text in tester.widgetList<RichText>(texts)) {
+        // アイコンは専用のフォントで描くので除く。
+        final style = text.text.style!;
+        if (style.fontFamily?.contains('Icons') ?? false) continue;
+        expectSystemFont(style, text.text.toPlainText());
+      }
+    }
+
+    expectAllSystemFont(['2文字', '1 / 1']);
+
+    await tester.tap(find.byTooltip('検索'));
+    await tester.pumpAndSettle();
+    expectAllSystemFont(['閉じる', 'すべてのページから探す']);
+    await tester.tap(find.text('閉じる'));
+    await tester.pumpAndSettle();
+
+    unawaited(confirmDelete(tester.element(find.byType(MemoPanel)), '本文'));
+    await tester.pumpAndSettle();
+    expectAllSystemFont(['このページを削除しますか？', 'キャンセル', '削除']);
+    await tester.tap(find.text('キャンセル'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('ページを削除'));
     await tester.pumpAndSettle();
-    expect(familyOf(find.text('ページを削除しました')), family);
-    expect(familyOf(find.text('元に戻す')), family);
+    expectAllSystemFont(['ページを削除しました', '元に戻す']);
 
     await open(tester);
-    for (final label in ['設定', '外観', 'ライト']) {
-      expect(familyOf(find.text(label)), family, reason: label);
-    }
-  });
+    expectAllSystemFont(['設定', '外観', 'ライト']);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
-  testWidgets('キーボードを開いても、本文が 11 行見える', (tester) async {
+  testWidgets('キーボードを開いても、本文が 14 行見える', (tester) async {
     usePhoneScreen(tester);
     tester.view.padding = const FakeViewPadding(top: 47);
     tester.view.viewPadding = const FakeViewPadding(top: 47, bottom: 34);
     tester.view.viewInsets = const FakeViewPadding(bottom: 336);
     await launch(tester, pages: ['行\n' * 80]);
-    expect(textArea(tester).height / (18 * 1.85), greaterThanOrEqualTo(11));
+    expect(textArea(tester).height / (17 * 1.5), greaterThanOrEqualTo(14));
   });
 
   testWidgets('ステータスバーの文字の色も、選んだ外観に合わせる', (tester) async {

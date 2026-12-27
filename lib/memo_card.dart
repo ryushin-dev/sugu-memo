@@ -159,11 +159,12 @@ class _MemoCardState extends State<MemoCard>
     final colors = Theme.of(context).colorScheme;
     final paper = colors.surfaceContainerLowest;
     final style = TextStyle(
-      fontSize: 18,
-      // ゆったり空けつつ、キーボードを開いても 11 行ほど見える広さ(390x844 のとき)。
-      height: 1.85,
+      fontSize: 17,
+      // 純正メモに近い広さ。キーボードを開いても 14 行ほど見える(390x844 のとき)。
+      height: 1.5,
       leadingDistribution: TextLeadingDistribution.even,
-      letterSpacing: 0.54,
+      // テーマの字間(0.5)を引き継がず、書体そのままの詰まり方にする。
+      letterSpacing: 0,
       color: colors.onSurface,
     );
 
@@ -214,7 +215,7 @@ class _MemoCardState extends State<MemoCard>
                 scrollPhysics: const AlwaysScrollableScrollPhysics(),
                 cursorRadius: const Radius.circular(1),
                 // 行間まで伸ばさず、文字の高さに合わせる。
-                cursorHeight: MediaQuery.textScalerOf(context).scale(22),
+                cursorHeight: MediaQuery.textScalerOf(context).scale(21),
                 style: style,
                 decoration: InputDecoration(
                   hintText: 'ここにメモ',

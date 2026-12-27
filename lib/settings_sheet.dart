@@ -219,7 +219,7 @@ class _AppearancePicker extends StatelessWidget {
         style: SegmentedButton.styleFrom(
           minimumSize: const Size(0, 48),
           padding: const EdgeInsets.symmetric(horizontal: 4),
-          textStyle: mincho.copyWith(fontSize: 14),
+          textStyle: const TextStyle(fontSize: 14),
           foregroundColor: colors.onSurfaceVariant,
           selectedForegroundColor: colors.onSurface,
           selectedBackgroundColor: colors.primary.withValues(alpha: 0.2),

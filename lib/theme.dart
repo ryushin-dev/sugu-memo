@@ -12,20 +12,6 @@ bool isNarrow(double width) => width < 360;
 /// ピルや検索結果などの、面の角の丸み。
 const panelRadius = 14.0;
 
-/// アプリ全体に使う明朝体。
-///
-/// iOS に入っているヒラギノ明朝を名前で指すだけで、フォントは同梱しない。見つからない
-/// 端末では、入っていれば Noto Serif を、なければ標準の書体を使う。
-/// 総称の `serif` は挙げない。Android では英数字だけが明朝になり、かな漢字と揃わない。
-const _minchoFamily = 'Hiragino Mincho ProN';
-const _minchoFallback = ['Noto Serif CJK JP', 'Noto Serif JP'];
-
-/// テーマの書体を引き継がない部品(ボタンやダイアログの題など)に、直接渡す明朝体。
-const mincho = TextStyle(
-  fontFamily: _minchoFamily,
-  fontFamilyFallback: _minchoFallback,
-);
-
 /// ステータスバーなどを、画面の下端の色 [background] になじませる指定。
 SystemUiOverlayStyle systemUiStyle(ThemeData theme, Color background) =>
     (theme.brightness == Brightness.dark
@@ -47,7 +33,9 @@ BoxDecoration panelDecoration(ColorScheme colors) => BoxDecoration(
   borderRadius: BorderRadius.circular(panelRadius),
 );
 
-/// 「紙とインク」の配色。温かい紙の色を全面に敷き、文字は墨の色で書く。
+/// 「紙とインク」の配色。書体は指定せず、端末の標準(iOS では純正メモと同じもの)に任せる。
+///
+/// 温かい紙の色を全面に敷き、文字は墨の色で書く。
 ///
 /// 差し色は、設定で選んだ [accent] の `primary` だけにし、カーソル・ページ位置・＋など小さな部分に使う
 /// (削除の確認だけは `error` の赤)。
@@ -87,8 +75,6 @@ ThemeData memoTheme(Brightness brightness, AccentColor accent) {
 
   return ThemeData(
     colorScheme: colors,
-    fontFamily: _minchoFamily,
-    fontFamilyFallback: _minchoFallback,
     splashFactory: NoSplash.splashFactory,
     // パソコンのブラウザでも、触れる範囲を小さくしない。
     visualDensity: VisualDensity.standard,
@@ -123,10 +109,7 @@ ThemeData memoTheme(Brightness brightness, AccentColor accent) {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(panelRadius),
       ),
-      contentTextStyle: mincho.copyWith(
-        fontSize: 14,
-        color: colors.onInverseSurface,
-      ),
+      contentTextStyle: TextStyle(fontSize: 14, color: colors.onInverseSurface),
     ),
   );
 }
