@@ -9,6 +9,7 @@ import 'package:sugu_memo/line_icon.dart';
 import 'package:sugu_memo/main.dart';
 import 'package:sugu_memo/memo_card.dart';
 import 'package:sugu_memo/memo_panel.dart';
+import 'package:sugu_memo/memo_toolbar.dart';
 import 'package:sugu_memo/settings_sheet.dart';
 import 'package:sugu_memo/swipe_delete.dart';
 import 'package:sugu_memo/theme.dart';
@@ -253,6 +254,40 @@ void main() {
       final panel = tester.getRect(find.byType(MemoPanel));
       expect(panel.width, maxPillWidth);
       expect(panel.center.dx, closeTo(597, 0.01));
+    });
+
+    testWidgets('削除の表示は、広い画面ではピルと幅を揃え、向きを変えても収まる', (tester) async {
+      usePhoneScreen(tester);
+      tester.view.physicalSize = const Size(1376, 1032);
+      await launch(tester, pages: ['A', 'B']);
+      tester.widget<MemoToolbar>(find.byType(MemoToolbar)).onDelete!();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      Rect bar() => tester.getRect(
+        find
+            .descendant(
+              of: find.byType(SnackBar),
+              matching: find.byWidgetPredicate(
+                (widget) => widget is Material && widget.color != null,
+              ),
+            )
+            .first,
+      );
+      for (final size in const [Size(1376, 1032), Size(1032, 1376)]) {
+        tester.view.physicalSize = size;
+        await tester.pump();
+        final panel = tester.getRect(find.byType(MemoPanel));
+        expect(bar().left, closeTo(panel.left, 0.01));
+        expect(bar().right, closeTo(panel.right, 0.01));
+        expect(bar().bottom, lessThan(panel.top));
+      }
+      // iPad の画面分割などで狭くなっても、左右の余白を残して収まる。
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pump();
+      expect(bar().left, 20);
+      expect(bar().right, 370);
+      expect(tester.takeException(), isNull);
     });
   });
 

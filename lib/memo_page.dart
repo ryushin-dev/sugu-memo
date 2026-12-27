@@ -369,8 +369,6 @@ class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
         duration: undoDuration,
         // 操作ボタンがあると既定では消えないため、時間で閉じるよう指定する。
         persist: false,
-        // ピルを覆わないよう、その上に出す。
-        margin: const EdgeInsets.fromLTRB(20, 0, 20, dockHeight + 4),
         action: SnackBarAction(label: '元に戻す', onPressed: _undoDelete),
       ),
     );
@@ -552,66 +550,80 @@ class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
   }
 
   Widget _buildPages(BuildContext context, {required bool keyboardOpen}) {
+    final theme = Theme.of(context);
+    // 削除の表示は、ピルを覆わないようその上に出し、タブレットではピルと幅を揃える。
+    // 出している間に画面の向きが変わっても合うよう、余白は表示側でなくここで決める。
+    // 低い画面では、大きな文字で折り返すとピルに重なるため、幅いっぱいに使う。
+    final screen = MediaQuery.sizeOf(context);
+    final side = screen.shortestSide < 600
+        ? 20.0
+        : (screen.width - maxPillWidth) / 2;
+    final snackBarTheme = theme.snackBarTheme.copyWith(
+      insetPadding: EdgeInsets.fromLTRB(side, 0, side, dockHeight + 4),
+    );
     // 削除の表示が本文の上だけに出て、広告を覆わないようにする。
     return ScaffoldMessenger(
       key: _messengerKey,
-      child: Scaffold(
-        // 紙の外に見える台紙。止まっている間は紙で隠れている。
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        resizeToAvoidBottomInset: false,
-        primary: false,
-        body: Stack(
-          fit: StackFit.expand,
-          children: [
-            // 紙の裏に置き、持ち上げた分だけ見えるようにする。
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 8,
-              child: MediaQuery.withClampedTextScaling(
-                maxScaleFactor: 1.4,
-                child: SwipeDeleteHint(distance: _pulled),
-              ),
-            ),
-            NotificationListener<ScrollNotification>(
-              onNotification: _onPageScroll,
-              child: PageDragLayer(
-                controller: _pageController,
-                onWheelTurn: _turnBy,
-                // ピルの上からでも、横になぞればめくれるようにする。
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final width =
-                            (constraints.maxWidth + _pageGap) / _pageFraction;
-                        return OverflowBox(
-                          minWidth: width,
-                          maxWidth: width,
-                          child: PageView.builder(
-                            // 持ち上げた紙が上端で切れないようにする。
-                            clipBehavior: Clip.none,
-                            controller: _pageController,
-                            onPageChanged: _onPageChanged,
-                            itemCount: _book.pages.length,
-                            findChildIndexCallback: (key) {
-                              final index = _book.pages.indexWhere(
-                                (memo) => memo.key == key,
-                              );
-                              return index < 0 ? null : index;
-                            },
-                            itemBuilder: _buildPage,
-                          ),
-                        );
-                      },
-                    ),
-                    _buildDock(keyboardOpen: keyboardOpen),
-                  ],
+      child: Theme(
+        data: theme.copyWith(snackBarTheme: snackBarTheme),
+        child: Scaffold(
+          // 紙の外に見える台紙。止まっている間は紙で隠れている。
+          backgroundColor: theme.colorScheme.surface,
+          resizeToAvoidBottomInset: false,
+          primary: false,
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
+              // 紙の裏に置き、持ち上げた分だけ見えるようにする。
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 8,
+                child: MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.4,
+                  child: SwipeDeleteHint(distance: _pulled),
                 ),
               ),
-            ),
-          ],
+              NotificationListener<ScrollNotification>(
+                onNotification: _onPageScroll,
+                child: PageDragLayer(
+                  controller: _pageController,
+                  onWheelTurn: _turnBy,
+                  // ピルの上からでも、横になぞればめくれるようにする。
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final width =
+                              (constraints.maxWidth + _pageGap) / _pageFraction;
+                          return OverflowBox(
+                            minWidth: width,
+                            maxWidth: width,
+                            child: PageView.builder(
+                              // 持ち上げた紙が上端で切れないようにする。
+                              clipBehavior: Clip.none,
+                              controller: _pageController,
+                              onPageChanged: _onPageChanged,
+                              itemCount: _book.pages.length,
+                              findChildIndexCallback: (key) {
+                                final index = _book.pages.indexWhere(
+                                  (memo) => memo.key == key,
+                                );
+                                return index < 0 ? null : index;
+                              },
+                              itemBuilder: _buildPage,
+                            ),
+                          );
+                        },
+                      ),
+                      _buildDock(keyboardOpen: keyboardOpen),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
