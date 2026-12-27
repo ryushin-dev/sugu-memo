@@ -370,7 +370,7 @@ class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
         // 操作ボタンがあると既定では消えないため、時間で閉じるよう指定する。
         persist: false,
         // ピルを覆わないよう、その上に出す。
-        margin: EdgeInsets.fromLTRB(16, 0, 16, dockHeight + 4),
+        margin: const EdgeInsets.fromLTRB(20, 0, 20, dockHeight + 4),
         action: SnackBarAction(label: '元に戻す', onPressed: _undoDelete),
       ),
     );
@@ -475,12 +475,11 @@ class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
   ///
   /// めくる間も動かないが、削除のために紙を持ち上げるときは一緒に上がる。
   Widget _buildDock({required bool keyboardOpen}) {
+    final margin = pillMarginFor(MediaQuery.sizeOf(context).width);
     return Align(
       alignment: Alignment.bottomCenter,
       child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: maxPillWidth + pillMargin.horizontal,
-        ),
+        constraints: BoxConstraints(maxWidth: maxPillWidth + margin.horizontal),
         child: AnimatedBuilder(
           animation: _pulled,
           builder: (context, child) => Transform.translate(
@@ -492,7 +491,7 @@ class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
             canStart: _canSwipeDelete,
             onDelete: _swipeDelete,
             child: Padding(
-              padding: pillMargin,
+              padding: margin,
               // 文字を大きくする設定でも、細い 1 段に収める。
               child: MediaQuery.withClampedTextScaling(
                 maxScaleFactor: 1.4,
@@ -519,7 +518,7 @@ class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
     );
   }
 
-  /// ページ位置の表示。動いている間は、ドットの代わりに細い帯を出す。
+  /// ページ位置の表示。動いている間は、数字の下に細い帯を添える。
   Widget _buildPosition() {
     return Stack(
       fit: StackFit.expand,
@@ -527,14 +526,13 @@ class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
         PageIndicator(
           current: _book.current,
           length: _book.pages.length,
-          dotsOpacity: ReverseAnimation(_bar),
           onTurn: _turnTo,
         ),
         Positioned(
           left: 6,
           right: 6,
-          // 数字は帯と並べて出したままなので、重ならないよう下端に寄せる。
-          bottom: _book.pages.length > maxDots ? 3 : indicatorCenter - 1,
+          // 数字は出したままなので、重ならないよう下端に寄せる。
+          bottom: 4,
           child: PositionBar(
             pages: _book.pages,
             current: _book.current,

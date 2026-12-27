@@ -15,8 +15,9 @@ const _dismissDistance = 48.0;
 const _flashDuration = Duration(milliseconds: 2400);
 
 /// 本文の左右と上の余白。
-const _sidePadding = 20.0;
-const _topPadding = 14.0;
+const _sidePadding = 36.0;
+const _narrowSidePadding = 28.0;
+const _topPadding = 18.0;
 
 /// 本文の最後の行と、ピルの余白との間。
 const _bottomGap = 6.0;
@@ -158,18 +159,20 @@ class _MemoCardState extends State<MemoCard>
     final colors = Theme.of(context).colorScheme;
     final paper = colors.surfaceContainerLowest;
     final style = TextStyle(
-      fontSize: 17,
-      height: 1.65,
+      fontSize: 18,
+      // ゆったり空けつつ、キーボードを開いても 11 行ほど見える広さ(390x844 のとき)。
+      height: 1.85,
       leadingDistribution: TextLeadingDistribution.even,
-      letterSpacing: 0.3,
+      letterSpacing: 0.54,
       color: colors.onSurface,
     );
 
     // 広い画面では、余白を足して読みやすい行の長さに収める。余白に触れても書ける。
+    final width = MediaQuery.sizeOf(context).width;
     final side =
-        _sidePadding +
-        math.max(0.0, (MediaQuery.sizeOf(context).width - maxContentWidth) / 2);
-    final bottom = dockHeight + _bottomGap;
+        (isNarrow(width) ? _narrowSidePadding : _sidePadding) +
+        math.max(0.0, (width - maxContentWidth) / 2);
+    const bottom = dockHeight + _bottomGap;
     final padding = EdgeInsets.fromLTRB(side, _topPadding, side, bottom);
 
     return ClipRect(
@@ -211,7 +214,7 @@ class _MemoCardState extends State<MemoCard>
                 scrollPhysics: const AlwaysScrollableScrollPhysics(),
                 cursorRadius: const Radius.circular(1),
                 // 行間まで伸ばさず、文字の高さに合わせる。
-                cursorHeight: MediaQuery.textScalerOf(context).scale(21),
+                cursorHeight: MediaQuery.textScalerOf(context).scale(22),
                 style: style,
                 decoration: InputDecoration(
                   hintText: 'ここにメモ',

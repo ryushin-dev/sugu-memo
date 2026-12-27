@@ -216,8 +216,8 @@ void main() {
                 matching: find.byType(IconButton),
               ),
             );
-            expect(button.width, inInclusiveRange(40, 44), reason: tooltip);
-            expect(button.height, 44, reason: tooltip);
+            expect(button.width, inInclusiveRange(40, 42), reason: tooltip);
+            expect(button.height, pillHeight, reason: tooltip);
             expect(button.left, greaterThanOrEqualTo(right), reason: tooltip);
             right = button.right;
           }

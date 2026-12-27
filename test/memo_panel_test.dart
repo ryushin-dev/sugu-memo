@@ -1,8 +1,8 @@
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sugu_memo/app_settings.dart';
+import 'package:sugu_memo/line_icon.dart';
 import 'package:sugu_memo/memo_card.dart';
 import 'package:sugu_memo/memo_page.dart';
 import 'package:sugu_memo/memo_panel.dart';
@@ -111,9 +111,11 @@ void main() {
   }, variant: mobile);
 
   group('キーボードを閉じるボタン', () {
-    final button = find.widgetWithIcon(
-      IconButton,
-      CupertinoIcons.keyboard_chevron_compact_down,
+    final button = find.ancestor(
+      of: find.byWidgetPredicate(
+        (widget) => widget is LineIcon && widget.icon == LineIcons.hideKeyboard,
+      ),
+      matching: find.byType(IconButton),
     );
 
     testWidgets('キーボードを開いている間だけ出て、ほかの配置を動かさない', (tester) async {
@@ -154,7 +156,7 @@ void main() {
 
         final rect = tester.getRect(button);
         expect(rect.width, greaterThanOrEqualTo(40));
-        expect(rect.height, 44);
+        expect(rect.height, pillHeight);
         expect(panel(tester).expandToInclude(rect), panel(tester));
         expect(rect.overlaps(tester.getRect(find.byTooltip('設定'))), isFalse);
 
@@ -196,7 +198,7 @@ void main() {
       var taps = 0;
       await tester.pumpWidget(
         MaterialApp(
-          theme: memoTheme(Brightness.light, AccentColor.amber),
+          theme: memoTheme(Brightness.light, AccentColor.vermilion),
           home: MemoPage(
             prefs: prefs,
             settings: settings,
@@ -225,14 +227,14 @@ void main() {
       final taps = await launchWithAd(tester);
       final rest = tester.getRect(find.byKey(ad));
       expect(rest.bottom, 844 - 34);
-      expect(panel(tester).bottom, rest.top - 8);
+      expect(panel(tester).bottom, rest.top - 14);
       await tester.tapAt(rest.center);
       expect(taps(), 1);
 
       showKeyboard(tester, 336);
       await tester.pumpAndSettle();
       // ピルはキーボードのすぐ上に付き、広告の分の隙間を残さない。
-      expect(panel(tester).bottom, 844 - 336 - 8);
+      expect(panel(tester).bottom, 844 - 336 - 14);
       expect(
         tester
             .widget<Visibility>(
@@ -265,7 +267,7 @@ void main() {
         expect(last - bottom, inInclusiveRange(0, 12));
         last = bottom;
       }
-      expect(last, 844 - 336 - 8);
+      expect(last, 844 - 336 - 14);
     });
   });
 

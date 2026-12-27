@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'line_icon.dart';
 import 'memo_search.dart';
 import 'theme.dart';
 
@@ -82,13 +83,14 @@ class _SearchPageState extends State<SearchPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: systemUiStyle(theme, theme.colorScheme.surface),
+      value: systemUiStyle(theme, theme.colorScheme.surfaceContainerLowest),
       child: CallbackShortcuts(
         bindings: {
           const SingleActivator(LogicalKeyboardKey.escape): () =>
               Navigator.of(context).pop(),
         },
         child: Scaffold(
+          backgroundColor: theme.colorScheme.surfaceContainerLowest,
           body: SafeArea(
             bottom: false,
             child: Center(
@@ -118,13 +120,13 @@ class _SearchPageState extends State<SearchPage> {
         children: [
           Expanded(
             child: DecoratedBox(
-              decoration: paperDecoration(colors, 16),
+              decoration: panelDecoration(colors),
               child: Row(
                 children: [
                   Padding(
                     padding: const EdgeInsets.only(left: 14, right: 10),
-                    child: Icon(
-                      CupertinoIcons.search,
+                    child: LineIcon(
+                      LineIcons.search,
                       size: 18,
                       color: colors.onSurfaceVariant,
                     ),
@@ -181,7 +183,7 @@ class _SearchPageState extends State<SearchPage> {
               foregroundColor: colors.onSurfaceVariant,
               minimumSize: const Size(48, 48),
               padding: const EdgeInsets.symmetric(horizontal: 10),
-              textStyle: const TextStyle(fontSize: 14),
+              textStyle: mincho.copyWith(fontSize: 14),
             ),
             child: const Text('閉じる'),
           ),
@@ -222,7 +224,7 @@ class _SearchPageState extends State<SearchPage> {
   }
 }
 
-/// 見つかったページ 1 枚分の、小さな紙。
+/// 見つかったページ 1 枚分の面。
 class _Result extends StatelessWidget {
   const _Result({required this.hit, required this.onTap});
 
@@ -236,11 +238,11 @@ class _Result extends StatelessWidget {
     return Semantics(
       button: true,
       child: DecoratedBox(
-        decoration: paperDecoration(colors, 16),
+        decoration: panelDecoration(colors),
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(panelRadius),
             onTap: onTap,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(18, 13, 18, 15),

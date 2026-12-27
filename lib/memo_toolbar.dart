@@ -1,13 +1,13 @@
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:material_ui/material_ui.dart';
 
+import 'line_icon.dart';
 import 'memo_panel.dart';
 
-/// ピルの両端の丸みに、端のボタンが寄りすぎないようにする余白。
-const _endPadding = 4.0;
+/// ピルの両端に、端のボタンが寄りすぎないようにする余白。
+const _endPadding = 5.0;
 
 /// ボタンの幅。幅の狭い画面では、中央の表示を残すために詰める。
-const _maxButtonWidth = 44.0;
+const _maxButtonWidth = 42.0;
 const _minButtonWidth = 40.0;
 
 /// 中央の表示のために残しておきたい幅。
@@ -77,18 +77,18 @@ class MemoToolbar extends StatelessWidget {
                   builder: (context, _) => IconButton(
                     tooltip: 'コピー',
                     onPressed: controller.text.trim().isEmpty ? null : onCopy,
-                    icon: const Icon(CupertinoIcons.square_on_square),
+                    icon: const LineIcon(LineIcons.copy),
                   ),
                 ),
                 IconButton(
                   tooltip: 'ページを削除',
                   onPressed: onDelete,
-                  icon: const Icon(CupertinoIcons.trash),
+                  icon: const LineIcon(LineIcons.trash),
                 ),
                 IconButton(
                   tooltip: '検索',
                   onPressed: onSearch,
-                  icon: const Icon(CupertinoIcons.search),
+                  icon: const LineIcon(LineIcons.search),
                 ),
                 Expanded(
                   child: Stack(
@@ -98,8 +98,8 @@ class MemoToolbar extends StatelessWidget {
                       Positioned(
                         left: 2,
                         right: 2,
-                        top: 7,
-                        height: 18,
+                        top: 10,
+                        height: 16,
                         child: IgnorePointer(
                           child: ListenableBuilder(
                             listenable: controller,
@@ -123,21 +123,19 @@ class MemoToolbar extends StatelessWidget {
                   IconButton(
                     tooltip: 'キーボードを閉じる',
                     onPressed: onCloseKeyboard,
-                    icon: const Icon(
-                      CupertinoIcons.keyboard_chevron_compact_down,
-                    ),
+                    icon: const LineIcon(LineIcons.hideKeyboard),
                   ),
                 IconButton(
                   tooltip: '設定',
                   onPressed: onSettings,
-                  icon: const Icon(CupertinoIcons.gear_alt),
+                  icon: const LineIcon(LineIcons.gear),
                 ),
                 IconButton(
                   tooltip: '新しいページ',
                   onPressed: onNewPage,
-                  // 唯一の「進む」操作なので、色は足さずに少しだけ濃く大きくする。
-                  color: Theme.of(context).colorScheme.onSurface,
-                  icon: const Icon(CupertinoIcons.add, size: 23),
+                  // 唯一の「進む」操作なので、テーマカラーで少しだけ大きくする。
+                  color: Theme.of(context).colorScheme.primary,
+                  icon: const LineIcon(LineIcons.plus, size: 23),
                 ),
               ],
             ),
@@ -170,9 +168,8 @@ class _Status extends StatelessWidget {
         notice ?? '$count文字',
         maxLines: 1,
         style: TextStyle(
-          fontSize: 11,
-          height: 1.3,
-          letterSpacing: 0.2,
+          fontSize: 12,
+          height: 16 / 12,
           color: notice == null ? colors.onSurfaceVariant : colors.onSurface,
           fontFeatures: const [FontFeature.tabularFigures()],
         ),

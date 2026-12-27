@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 台紙の色。lib/theme.dart の surface と合わせる。 -->
-    <color name="paper_background">#27211B</color>
+    <!-- 紙の色。lib/theme.dart の surfaceContainerLowest と合わせる。 -->
+    <color name="paper_background">#2B241C</color>
 </resources>

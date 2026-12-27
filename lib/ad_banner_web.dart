@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// Web プレビュー用のバナー広告の代替。実際の広告は表示しない。
 ///
-/// 下部の広告領域を含むレイアウトを確認できるよう、常にバナーと同じ高さを確保する。
+/// 下部の広告領域を含むレイアウトを確認できるよう、常にバナーと同じ大きさを確保する。
 class AdBanner extends StatelessWidget {
   const AdBanner({super.key});
 
@@ -10,7 +10,7 @@ class AdBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Container(
-      width: double.infinity,
+      width: 320,
       height: 50,
       color: colors.surfaceContainerHighest,
       alignment: Alignment.center,

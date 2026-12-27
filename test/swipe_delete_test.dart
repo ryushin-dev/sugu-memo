@@ -64,7 +64,7 @@ void main() {
     await launch(tester, pages: ['A']);
     final paper = tester.getRect(currentField(tester));
     final pill = tester.getRect(find.byType(MemoPanel));
-    expect(strip(tester), pillMargin.inflateRect(pill));
+    expect(strip(tester), pillMarginFor(390).inflateRect(pill));
     expect(strip(tester).height, greaterThanOrEqualTo(48));
     expect(strip(tester).width, paper.width);
     expect(strip(tester).bottom, paper.bottom);

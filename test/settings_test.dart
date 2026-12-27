@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sugu_memo/app_settings.dart';
+import 'package:sugu_memo/line_icon.dart';
 import 'package:sugu_memo/main.dart';
 import 'package:sugu_memo/memo_card.dart';
 import 'package:sugu_memo/memo_panel.dart';
@@ -28,10 +29,10 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('はじめはアンバーで、端末の外観に合わせる', (tester) async {
+  testWidgets('はじめは朱色で、端末の外観に合わせる', (tester) async {
     usePhoneScreen(tester);
     final prefs = await launch(tester);
-    expect(colorsOf(tester).primary, AccentColor.amber.light);
+    expect(colorsOf(tester).primary, AccentColor.vermilion.light);
     expect(
       tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
       ThemeMode.system,
@@ -98,7 +99,7 @@ void main() {
     ]) {
       SharedPreferences.setMockInitialValues(values);
       final settings = AppSettings.load(await SharedPreferences.getInstance());
-      expect(settings.accent, AccentColor.amber);
+      expect(settings.accent, AccentColor.vermilion);
       expect(settings.appearance, ThemeMode.system);
       settings.dispose();
     }
@@ -115,7 +116,13 @@ void main() {
         final colors = memoTheme(brightness, accent).colorScheme;
         expect(
           contrast(colors.primary, colors.surfaceContainerLowest),
-          greaterThan(3),
+          greaterThan(4.5),
+          reason: '$accent $brightness',
+        );
+        // ピルの上では、小さなページ番号にも使う。
+        expect(
+          contrast(colors.primary, colors.surfaceContainer),
+          greaterThan(4),
           reason: '$accent $brightness',
         );
         expect(
@@ -163,7 +170,7 @@ void main() {
         tester.getSemantics(find.text(accent.label)),
         isSemantics(
           label: accent.label,
-          isChecked: accent == AccentColor.amber,
+          isChecked: accent == AccentColor.vermilion,
           isInMutuallyExclusiveGroup: true,
           hasTapAction: true,
         ),
@@ -188,7 +195,7 @@ void main() {
         tester.getSize(
           find.ancestor(of: gear, matching: find.byType(IconButton)),
         ),
-        size.width < 380 ? const Size(43.2, 44) : const Size.square(44),
+        const Size(42, 52),
       );
       await open(tester);
       await choose(tester, AccentColor.gray.label);
@@ -220,15 +227,15 @@ void main() {
         expect(card.bottom, 844 - 34);
 
         final area = textArea(tester);
-        expect(area.left, closeTo(20, 0.01));
-        expect(width - area.right, closeTo(20, 0.01));
-        expect(area.top - 47, inInclusiveRange(8, 16));
+        expect(area.left, closeTo(width < 360 ? 28 : 36, 0.01));
+        expect(width - area.right, closeTo(area.left, 0.01));
+        expect(area.top - 47, inInclusiveRange(16, 24));
 
         final panel = tester.getRect(find.byType(MemoPanel));
-        expect(panel.left, closeTo(12, 0.01));
-        expect(width - panel.right, closeTo(12, 0.01));
-        expect(panel.height, 44);
-        expect(card.bottom - panel.bottom, 8);
+        expect(panel.left, closeTo(width < 360 ? 12 : 20, 0.01));
+        expect(width - panel.right, closeTo(panel.left, 0.01));
+        expect(panel.height, 52);
+        expect(card.bottom - panel.bottom, 14);
         expect(panel.top - area.bottom, inInclusiveRange(4, 12));
       });
     }
@@ -244,6 +251,82 @@ void main() {
       expect(panel.width, maxPillWidth);
       expect(panel.center.dx, closeTo(597, 0.01));
     });
+  });
+
+  for (final accent in AccentColor.values) {
+    testWidgets('カーソル・ページ位置・＋が、選んだ${accent.label}になる', (tester) async {
+      usePhoneScreen(tester);
+      await launch(
+        tester,
+        pages: ['A', 'B', 'C'],
+        values: {accentKey: accent.name},
+      );
+      expect(
+        tester
+            .widget<EditableText>(
+              find.descendant(
+                of: currentField(tester),
+                matching: find.byType(EditableText),
+              ),
+            )
+            .cursorColor,
+        accent.light,
+      );
+      expect(
+        tester.widget<Text>(find.text('1 / 3')).style!.color,
+        accent.light,
+      );
+      final plus = find.byWidgetPredicate(
+        (widget) => widget is LineIcon && widget.icon == LineIcons.plus,
+      );
+      expect(IconTheme.of(tester.element(plus)).color, accent.light);
+    });
+  }
+
+  testWidgets('本文も操作部分も、iOS の明朝体で表示する', (tester) async {
+    usePhoneScreen(tester);
+    await launch(tester, pages: ['本文']);
+    String? familyOf(Finder text) => tester
+        .widget<RichText>(
+          find.descendant(of: text, matching: find.byType(RichText)),
+        )
+        .text
+        .style!
+        .fontFamily;
+    const family = 'Hiragino Mincho ProN';
+    expect(
+      tester
+          .widget<EditableText>(
+            find.descendant(
+              of: currentField(tester),
+              matching: find.byType(EditableText),
+            ),
+          )
+          .style
+          .fontFamily,
+      family,
+    );
+    expect(familyOf(find.text('2文字')), family);
+    expect(familyOf(find.text('1 / 1')), family);
+
+    await tester.tap(find.byTooltip('ページを削除'));
+    await tester.pumpAndSettle();
+    expect(familyOf(find.text('ページを削除しました')), family);
+    expect(familyOf(find.text('元に戻す')), family);
+
+    await open(tester);
+    for (final label in ['設定', '外観', 'ライト']) {
+      expect(familyOf(find.text(label)), family, reason: label);
+    }
+  });
+
+  testWidgets('キーボードを開いても、本文が 11 行見える', (tester) async {
+    usePhoneScreen(tester);
+    tester.view.padding = const FakeViewPadding(top: 47);
+    tester.view.viewPadding = const FakeViewPadding(top: 47, bottom: 34);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+    await launch(tester, pages: ['行\n' * 80]);
+    expect(textArea(tester).height / (18 * 1.85), greaterThanOrEqualTo(11));
   });
 
   testWidgets('ステータスバーの文字の色も、選んだ外観に合わせる', (tester) async {

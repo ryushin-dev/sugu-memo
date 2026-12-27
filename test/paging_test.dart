@@ -120,7 +120,17 @@ void main() {
     expect(currentText(tester), 'B');
   });
 
-  testWidgets('ページが多いときは数字で示す', (tester) async {
+  testWidgets('ページ位置を数字で示し、開いた新しいページも数える', (tester) async {
+    usePhoneScreen(tester);
+    await launch(tester, pages: ['A', 'B', 'C']);
+    expect(find.text('1 / 3'), findsOneWidget);
+    for (final position in ['2 / 3', '3 / 3', '4 / 4']) {
+      await swipe(tester, forward: true);
+      expect(find.text(position), findsOneWidget);
+    }
+  });
+
+  testWidgets('ページが多くても、位置を数字で示す', (tester) async {
     usePhoneScreen(tester);
     await launch(
       tester,

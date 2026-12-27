@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'app_settings.dart';
+import 'theme.dart';
 
 /// 設定のシートを下から開く。選んだ内容は、開いたまま後ろの画面にも反映される。
 Future<void> showSettingsSheet(BuildContext context, AppSettings settings) {
@@ -155,8 +156,8 @@ class _Swatch extends StatelessWidget {
             child: Column(
               children: [
                 Container(
-                  width: 42,
-                  height: 42,
+                  width: 40,
+                  height: 40,
                   padding: const EdgeInsets.all(3),
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
@@ -218,13 +219,13 @@ class _AppearancePicker extends StatelessWidget {
         style: SegmentedButton.styleFrom(
           minimumSize: const Size(0, 48),
           padding: const EdgeInsets.symmetric(horizontal: 4),
-          textStyle: const TextStyle(fontSize: 14),
+          textStyle: mincho.copyWith(fontSize: 14),
           foregroundColor: colors.onSurfaceVariant,
           selectedForegroundColor: colors.onSurface,
           selectedBackgroundColor: colors.primary.withValues(alpha: 0.2),
           side: BorderSide(color: colors.outlineVariant),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(panelRadius),
           ),
         ),
         segments: const [

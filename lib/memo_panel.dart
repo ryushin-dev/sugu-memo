@@ -1,20 +1,31 @@
 import 'package:material_ui/material_ui.dart';
 
-/// ピルの高さ。文字を大きくする設定でも変わらない。
-const pillHeight = 44.0;
+import 'theme.dart';
 
-/// ピルのまわりの余白。ここも、上へなぞって削除する範囲に含める。
-const pillMargin = EdgeInsets.fromLTRB(12, 4, 12, 8);
+/// ピルの高さ。文字を大きくする設定でも変わらない。
+const pillHeight = 52.0;
+
+/// ピルの上下の余白。ここも、上へなぞって削除する範囲に含める。
+const _marginTop = 4.0;
+const _marginBottom = 14.0;
+
+/// 画面の幅が [width] のときの、ピルのまわりの余白。
+///
+/// 狭い画面では、ボタンを並べる幅を優先して左右を詰める。
+EdgeInsets pillMarginFor(double width) {
+  final side = isNarrow(width) ? 12.0 : 20.0;
+  return EdgeInsets.fromLTRB(side, _marginTop, side, _marginBottom);
+}
 
 /// 画面の下端で、ピルとその余白が占める高さ。
-final dockHeight = pillHeight + pillMargin.vertical;
+const dockHeight = _marginTop + pillHeight + _marginBottom;
 
 /// 広い画面では、ピルを横に伸ばしきらない。
 const maxPillWidth = 440.0;
 
-/// 本文の上に浮かべる、細いピル型の操作パネル。
+/// 本文の上に置く、細いピル型の操作パネル。
 ///
-/// 縁は描かず、紙とのわずかな色の差と小さな影だけで浮かせる。文字の入力や
+/// 縁も影もつけず、紙より少し濃い色だけで見分ける。文字の入力や
 /// スクロールのたびに描き直すことになるので、背景はぼかさない。
 class MemoPanel extends StatelessWidget {
   const MemoPanel({super.key, required this.child});
@@ -23,21 +34,9 @@ class MemoPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final dark = colors.brightness == Brightness.dark;
     return RepaintBoundary(
       child: DecoratedBox(
-        decoration: ShapeDecoration(
-          color: dark ? colors.outlineVariant : colors.surface,
-          shape: const StadiumBorder(),
-          shadows: [
-            BoxShadow(
-              color: dark ? const Color(0x40000000) : const Color(0x245C4522),
-              blurRadius: 8,
-              offset: const Offset(0, 1),
-            ),
-          ],
-        ),
+        decoration: panelDecoration(Theme.of(context).colorScheme),
         child: Material(
           type: MaterialType.transparency,
           child: SizedBox(height: pillHeight, child: child),
