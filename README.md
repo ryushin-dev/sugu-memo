@@ -43,21 +43,24 @@ develop(開発・確認) ──マージ──> main(TestFlight へ配布)
 
 | ワークフロー | `develop` に push | `main` に push | 手動実行 |
 | --- | --- | --- | --- |
-| Web プレビュー(`pages.yml`) | ○ | ○ | ○ |
+| Web プレビュー(`pages.yml`、無効化済み) | − | − | − |
+| 紹介ページ(`docs/`、GitHub Pages) | − | ○ | − |
 | iOS ビルド確認(`ios-build.yml`) | ○ | ○ | − |
 | TestFlight(`testflight.yml`) | **動かない** | ○ | ○ |
 
-- Web プレビューの公開先は 1 つだけです。`develop` と `main` のうち、最後に公開した方の内容になります。
-- GitHub Pages に公開できるブランチは、リポジトリの Settings → Environments → `github-pages` でも制限されています。`develop` と `main` の両方を許可しておく必要があります。
+- Web プレビューの公開はやめました。`pages.yml` は GitHub 側で無効にしてあります。有効に戻すと紹介ページを上書きするため、そのままにしてください。
 - `main` にマージする前に、下の「TestFlight 手順」の準備を済ませてください。Secrets が未登録だと、TestFlight のワークフローは失敗します。
 
-## Web プレビュー
+## 紹介ページとプライバシーポリシー
 
-<https://ryushin-dev.github.io/sugu-memo/>
+- 紹介: <https://ryushin-dev.github.io/sugu-memo/>
+- プライバシーポリシー: <https://ryushin-dev.github.io/sugu-memo/privacy.html>
 
-iPhone などのブラウザで画面と操作感を確認するためのものです。`develop` か `main` への push で `.github/workflows/pages.yml` が動き、GitHub Pages に公開されます。
+`docs/` の静的な HTML を、GitHub Pages が `main` ブランチからそのまま公開します。広告 SDK、同意画面、トラッキングの許可(ATT)、解析など、情報の扱いが変わる変更をしたときは、`docs/privacy.html` も合わせて直してください。
 
-Web プレビューに実際の広告は表示されません。画面下部には、広告と同じ高さ(50px)のプレースホルダーだけを表示します。メモは開いたブラウザ内に保存され、アプリ版とは共有されません。また、次の点がアプリ版と異なります。
+## Web 版での確認
+
+手元で `flutter run -d chrome` を使うと、ブラウザで画面と操作感を確認できます。実際の広告は表示されず、同じ高さ(50px)のプレースホルダーだけが出ます。また、次の点がアプリ版と異なります。
 
 - キーボードは、紙に触れるまで開きません。
 - パソコンでは、トラックパッドの横スクロール(マウスは Shift + ホイール)、またはページ位置の表示の左右のクリックでめくります。
@@ -73,7 +76,7 @@ flutter test
 flutter run                      # 接続中の端末・エミュレータで実行
 flutter build apk                # Android
 flutter build ios --no-codesign  # iOS(macOS のみ・署名なし)
-flutter build web --base-href /sugu-memo/  # Web プレビュー
+flutter build web                # Web(確認用)
 ```
 
 ## 構成
@@ -100,7 +103,7 @@ flutter build web --base-href /sugu-memo/  # Web プレビュー
 
 ## 書体
 
-書体は指定せず、端末のシステムフォントで表示します。iOS では純正メモと同じ San Francisco とヒラギノ角ゴシックになります。フォントは同梱していません。Web プレビューは iPhone で開いても端末のフォントを使えないため、Roboto と Noto Sans で代わりに表示されます。
+書体は指定せず、端末のシステムフォントで表示します。iOS では純正メモと同じ San Francisco とヒラギノ角ゴシックになります。フォントは同梱していません。Web 版は iPhone で開いても端末のフォントを使えないため、Roboto と Noto Sans で代わりに表示されます。
 
 ## アイコンと起動画面
 

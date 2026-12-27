@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>さらメモ - 開いたらすぐ書ける、めくるメモ帳</title>
+<meta name="description" content="さらメモは、開いたらすぐ書けるメモ帳です。紙のように左右にめくって読み書きし、全ページからことばを探せます。">
+<meta name="theme-color" content="#f5ecdc">
+<meta property="og:title" content="さらメモ">
+<meta property="og:description" content="開いたらすぐ書ける、めくるメモ帳">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ryushin-dev.github.io/sugu-memo/">
+<meta property="og:image" content="https://ryushin-dev.github.io/sugu-memo/assets/icon.png">
+<link rel="icon" href="assets/icon.png">
+<link rel="apple-touch-icon" href="assets/icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><a href="./"><img src="assets/icon.png" alt="" width="32" height="32">さらメモ</a></header>
+<main>
+  <section class="hero">
+    <div>
+      <h1>開いたら、<b>すぐ書ける</b></h1>
+      <p>一覧画面も、保存ボタンもありません。紙のメモ帳のように、左右にめくって読み書きします。iPhone と iPad で使えます。</p>
+      <!-- 公開後: この span を App Store へのリンク(a 要素)に差し替える -->
+      <span class="store">App Store で公開準備中です</span>
+    </div>
+    <img src="assets/iphone-1-write.png" width="660" height="1434" alt="買い物のメモを書いている画面。下にキーボードが開いている">
+  </section>
+
+  <h2>できること</h2>
+  <div class="features">
+    <div><h3>すぐ書ける</h3><p>最後に見ていたページが開き、そのまま書きはじめられます。書いた内容は自動で保存されます。</p></div>
+    <div><h3>スワイプでめくる</h3><p>左右のスワイプでページを移動します。最後のページの先には、いつも新しいページがあります。</p></div>
+    <div><h3>全ページから探す</h3><p>打つそばから結果が並びます。ひらがなとカタカナ、大文字と小文字、全角と半角は区別しません。漢字を読みがなで探すことはできません。</p></div>
+    <div><h3>削除しても、5秒間は戻せる</h3><p>「元に戻す」で、元の位置に復元できます。ごみ箱はないため、5秒を過ぎると戻せません。</p></div>
+    <div><h3>色と外観を選べる</h3><p>テーマカラーは7色。外観は、ライト、ダーク、端末の設定に合わせる、から選べます。</p></div>
+    <div><h3>メモは端末の中に</h3><p>メモの本文を開発者のサーバーへ送ることはありません。ほかの端末との同期機能もありません。</p></div>
+  </div>
+
+  <h2>画面</h2>
+  <div class="shots" tabindex="0" role="region" aria-label="スクリーンショット">
+    <img src="assets/iphone-2-swipe.png" width="660" height="1434" loading="lazy" alt="スワイプでページをめくっている途中の画面">
+    <img src="assets/iphone-3-search.png" width="660" height="1434" loading="lazy" alt="「こーひー」で検索し、4ページの結果が並んだ画面">
+    <img src="assets/iphone-4-delete-undo.png" width="660" height="1434" loading="lazy" alt="ツールバーを上へスワイプして削除し、「元に戻す」が出た画面">
+    <img src="assets/iphone-5-colors.png" width="660" height="1434" loading="lazy" alt="テーマカラーと外観を選ぶ設定の画面">
+    <img src="assets/ipad-1-write.png" width="900" height="1200" loading="lazy" alt="iPad でメモを書いている画面">
+    <img src="assets/ipad-3-search.png" width="900" height="1200" loading="lazy" alt="iPad で全ページから検索した画面">
+  </div>
+
+  <h2>使い方</h2>
+  <table>
+    <tr><th scope="row">書く</th><td>開いて、そのまま入力</td></tr>
+    <tr><th scope="row">ページをめくる</th><td>左右にスワイプ</td></tr>
+    <tr><th scope="row">新しいページを作る</th><td>最後のページの先へスワイプ、または「＋」</td></tr>
+    <tr><th scope="row">探す</th><td>虫めがねのボタン。空白で区切ると、すべてのことばを含むページに絞れます</td></tr>
+    <tr><th scope="row">全文をコピーする</th><td>ツールバー左端のボタン</td></tr>
+    <tr><th scope="row">ページを削除する</th><td>ごみ箱のボタン、またはツールバーを上へスワイプ</td></tr>
+    <tr><th scope="row">色や外観を変える</th><td>歯車のボタン</td></tr>
+  </table>
+
+  <h2>広告と保存について</h2>
+  <p>無料で使えます。画面の下にバナー広告を表示し、キーボードを開いている間は隠します。全画面広告はありません。</p>
+  <p>アプリを削除すると、メモも消えます。残しておきたいメモは、コピーしてほかの場所に保存してください。情報の扱いは<a href="privacy.html">プライバシーポリシー</a>にまとめています。</p>
+
+  <h2 id="contact">お問い合わせ</h2>
+  <p>不具合の報告やご要望は、<a href="https://github.com/ryushin-dev/sugu-memo/issues">GitHub Issues</a> へお寄せください。投稿には GitHub アカウントが必要です。</p>
+  <p class="note">Issues の内容は誰でも見られます。メモの本文や個人情報は書かないでください。</p>
+</main>
+<footer><span>さらメモ</span><a href="privacy.html">プライバシーポリシー</a><a href="https://github.com/ryushin-dev/sugu-memo/issues">お問い合わせ</a></footer>
+</body>
+</html>

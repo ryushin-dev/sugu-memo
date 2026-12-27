@@ -114,11 +114,13 @@
 - 「ユーザーコンテンツ」(メモ本文): 収集しない
 - 「ユーザーに関連付けられるか」「トラッキングに使うか」: **未決**。ATT と、広告のパーソナライズをどうするかが決まってから答えます。
 
-> この表は一般に知られている内容からの下書きで、Google の公式ページとは照合できていません。申告の前に <https://developers.google.com/admob/ios/privacy/data-disclosure> と、書き出したアプリのプライバシーレポートで確かめてください。
+> データの種類は、2026-12-27 に Google の公式ページ <https://developers.google.com/admob/ios/privacy/data-disclosure> と照合しました。申告の前に、書き出したアプリのプライバシーレポートでも確かめてください。
 
 ### プライバシーポリシー
 
-URL の登録が必要ですが、まだありません。メモを端末内だけに保存すること、AdMob が集めるデータと目的、Google のポリシーへのリンク、問い合わせ先を載せます。
+<https://ryushin-dev.github.io/sugu-memo/privacy.html>
+
+> ATT や同意画面を入れるときは、このページの「広告」の項も直します。
 
 ## サポート URL 案
 
