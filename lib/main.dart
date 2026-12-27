@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'ad_banner.dart';
+import 'ad_consent.dart';
 import 'app_settings.dart';
 import 'memo_page.dart';
 import 'theme.dart';
@@ -24,10 +25,12 @@ class SuguMemoApp extends StatefulWidget {
 
 class _SuguMemoAppState extends State<SuguMemoApp> {
   late final _settings = AppSettings.load(widget.prefs);
+  final _consent = AdConsent(createConsentPlatform());
 
   @override
   void dispose() {
     _settings.dispose();
+    _consent.dispose();
     super.dispose();
   }
 
@@ -49,7 +52,11 @@ class _SuguMemoAppState extends State<SuguMemoApp> {
       child: MemoPage(
         prefs: widget.prefs,
         settings: _settings,
-        banner: const AdBanner(),
+        consent: _consent,
+        banner: ConsentPrompter(
+          consent: _consent,
+          child: AdBanner(consent: _consent),
+        ),
       ),
     );
   }

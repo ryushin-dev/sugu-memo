@@ -1,10 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'ad_consent.dart';
 import 'app_settings.dart';
 import 'theme.dart';
 
 /// 設定のシートを下から開く。選んだ内容は、開いたまま後ろの画面にも反映される。
-Future<void> showSettingsSheet(BuildContext context, AppSettings settings) {
+Future<void> showSettingsSheet(
+  BuildContext context,
+  AppSettings settings, {
+  AdConsent? consent,
+}) {
   final theme = Theme.of(context);
   final dark = theme.brightness == Brightness.dark;
   return showModalBottomSheet<void>(
@@ -20,14 +25,15 @@ Future<void> showSettingsSheet(BuildContext context, AppSettings settings) {
     sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
         ? AnimationStyle.noAnimation
         : null,
-    builder: (_) => SettingsSheet(settings: settings),
+    builder: (_) => SettingsSheet(settings: settings, consent: consent),
   );
 }
 
 class SettingsSheet extends StatelessWidget {
-  const SettingsSheet({super.key, required this.settings});
+  const SettingsSheet({super.key, required this.settings, this.consent});
 
   final AppSettings settings;
+  final AdConsent? consent;
 
   @override
   Widget build(BuildContext context) {
@@ -51,7 +57,7 @@ class SettingsSheet extends StatelessWidget {
             24 + MediaQuery.paddingOf(context).bottom,
           ),
           child: ListenableBuilder(
-            listenable: settings,
+            listenable: Listenable.merge([settings, consent]),
             builder: (context, _) => Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -98,6 +104,15 @@ class SettingsSheet extends StatelessWidget {
                 const _Heading('外観'),
                 const SizedBox(height: 8),
                 _AppearancePicker(settings: settings),
+                // 同意が必要な地域でだけ、あとから変えられるようにする。
+                if (consent case final consent?
+                    when consent.privacyOptionsRequired) ...[
+                  const SizedBox(height: 16),
+                  TextButton(
+                    onPressed: consent.showPrivacyOptions,
+                    child: const Text('広告のプライバシー設定'),
+                  ),
+                ],
               ],
             ),
           ),

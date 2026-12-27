@@ -25,7 +25,7 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        <!-- TODO: リリース前に本番の AdMob アプリ ID へ差し替える(Google 公式のテスト用 ID) -->
+        <!-- TODO: Android 版は AdMob に未登録。公開前に本番のアプリ ID へ差し替える(Google 公式のテスト用 ID) -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="ca-app-pub-3940256099942544~3347511713" />

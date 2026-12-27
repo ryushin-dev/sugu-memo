@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sugu_memo/ad_banner.dart';
 import 'package:sugu_memo/ad_banner_web.dart' as web;
+import 'package:sugu_memo/ad_consent.dart';
 import 'package:sugu_memo/memo_book.dart';
 import 'package:sugu_memo/memo_page.dart';
 import 'package:sugu_memo/memo_panel.dart';
@@ -249,8 +250,10 @@ void main() {
 
   testWidgets('Web プレビューでは広告の代替を 50px で表示する', (tester) async {
     await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(body: Column(children: [web.AdBanner()])),
+      MaterialApp(
+        home: Scaffold(
+          body: Column(children: [web.AdBanner(consent: AdConsent(null))]),
+        ),
       ),
     );
     expect(tester.getSize(find.byType(web.AdBanner)).height, 50);

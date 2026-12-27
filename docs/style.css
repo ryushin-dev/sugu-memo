@@ -47,6 +47,7 @@ th { font-weight: 600; width: 34%; }
 .policy { max-width: 720px; }
 .policy h1 { font-size: 2rem; margin: 32px 0 4px; }
 .policy h2 { font-size: 1.25rem; margin: 44px 0 10px; }
+.policy h3 { font-size: 1.05rem; margin: 28px 0 8px; }
 .date { color: var(--muted); margin: 0 0 28px; }
 
 footer { margin-top: 88px; padding: 24px 0 48px; border-top: 1px solid var(--line); color: var(--muted); font-size: .9rem; display: flex; flex-wrap: wrap; gap: 8px 24px; }

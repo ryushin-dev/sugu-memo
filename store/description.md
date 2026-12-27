@@ -95,24 +95,27 @@
 | メモ、設定 | 端末内(`shared_preferences`)にだけ保存。送信する処理はなし |
 | 解析、クラッシュ収集、ログイン | なし |
 | 広告 | `google_mobile_ads` 9.3.0(iOS は Google Mobile Ads SDK 13 系)のバナーのみ |
-| 追跡の許可(ATT) | 未実装。このため iOS の広告識別子(IDFA)は取得できない |
-| 同意画面(UMP) | 未実装 |
-| パーソナライズしない広告の指定 | なし(`AdRequest()` は既定のまま) |
+| 同意画面(UMP) | 実装済み。同意が必要な地域でだけ、ATT より先に表示。設定の「広告のプライバシー設定」から変更できる |
+| 追跡の許可(ATT) | 実装済み。初回、キーボードを閉じて約 1.5 秒後に表示。許可されたときだけ広告識別子(IDFA)を取得できる |
+| パーソナライズしない広告の指定 | ATT が許可されていないときに指定(`nonPersonalizedAds: true`) |
 
 ### 回答案
 
 「データを収集しますか」は **はい**。広告 SDK が集めるデータも申告の対象です。
 
-| データの種類 | 主な用途 |
-| --- | --- |
-| おおよその場所(IP アドレスからの推定) | サードパーティ広告、アナリティクス |
-| デバイス ID | サードパーティ広告、アナリティクス |
-| 製品の操作 | サードパーティ広告、アナリティクス |
-| 広告データ | サードパーティ広告、アナリティクス |
-| クラッシュデータ、パフォーマンスデータ、その他の診断データ | サードパーティ広告、アナリティクス |
+| データの種類 | 主な用途 | トラッキングに使うか |
+| --- | --- | --- |
+| おおよその場所(IP アドレスからの推定) | サードパーティ広告、アナリティクス | はい |
+| デバイス ID | サードパーティ広告、アナリティクス | はい |
+| 製品の操作 | サードパーティ広告、アナリティクス | はい |
+| 広告データ | サードパーティ広告、アナリティクス | はい |
+| クラッシュデータ、パフォーマンスデータ、その他の診断データ | サードパーティ広告、アナリティクス | いいえ |
 
 - 「ユーザーコンテンツ」(メモ本文): 収集しない
-- 「ユーザーに関連付けられるか」「トラッキングに使うか」: **未決**。ATT と、広告のパーソナライズをどうするかが決まってから答えます。
+- 「トラッキングに使うか」: 上の表のとおり。許可した人には関心に合った広告を出すため、**はい** を含む申告になります。拒否した人がいても、答えは変わりません。
+- 「ユーザーに関連付けられるか」: すべて **はい** を勧めます。アカウントはありませんが、広告識別子などの端末の識別子と結び付くためです。
+
+> 「トラッキング」と「関連付け」の列は、実装をもとにした控えめ(多めに申告する側)の案で、Google の公式ページとは未照合です。申告の前に、下のページで確かめてください。
 
 > データの種類は、2026-12-27 に Google の公式ページ <https://developers.google.com/admob/ios/privacy/data-disclosure> と照合しました。申告の前に、書き出したアプリのプライバシーレポートでも確かめてください。
 
@@ -120,7 +123,18 @@
 
 <https://ryushin-dev.github.io/sugu-memo/privacy.html>
 
-> ATT や同意画面を入れるときは、このページの「広告」の項も直します。
+> ATT と同意画面の内容を反映済みです。公開されるのは `main` にマージした後です。
+
+## 審査メモ(App Review へのメモ)の案
+
+審査では、トラッキングの許可が表示されるかを確かめられます。起動直後には出ないため、出し方を書いておきます。
+
+```text
+The App Tracking Transparency prompt appears on first launch, about 1.5 seconds after the on-screen keyboard is closed, so that it does not interrupt typing.
+Steps: 1) Install and open the app. 2) Close the keyboard with the keyboard button on the toolbar. 3) Wait a few seconds (an internet connection is recommended).
+In regions where consent is required (e.g. the EEA), Google's consent form is shown first.
+All features work whether or not permission is granted. No account is required.
+```
 
 ## サポート URL 案
 

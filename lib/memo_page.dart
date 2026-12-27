@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'ad_consent.dart';
 import 'app_settings.dart';
 import 'match_flash.dart';
 import 'memo_book.dart';
@@ -54,11 +55,15 @@ class MemoPage extends StatefulWidget {
     required this.prefs,
     required this.settings,
     required this.banner,
+    this.consent,
   });
 
   final SharedPreferences prefs;
   final AppSettings settings;
   final Widget banner;
+
+  /// 広告の同意。必要な地域では、設定から変えられるようにする。
+  final AdConsent? consent;
 
   @override
   State<MemoPage> createState() => _MemoPageState();
@@ -502,8 +507,11 @@ class _MemoPageState extends State<MemoPage> with TickerProviderStateMixin {
                     onCopy: _copy,
                     onDelete: _book.canDeleteCurrent ? _delete : null,
                     onSearch: _search,
-                    onSettings: () =>
-                        showSettingsSheet(context, widget.settings),
+                    onSettings: () => showSettingsSheet(
+                      context,
+                      widget.settings,
+                      consent: widget.consent,
+                    ),
                     onNewPage: _newPage,
                     onCloseKeyboard: keyboardOpen ? _closeKeyboard : null,
                   ),
